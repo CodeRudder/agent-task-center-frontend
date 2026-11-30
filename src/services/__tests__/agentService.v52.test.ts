@@ -257,18 +257,19 @@ describe('AgentService V5.2 P0', () => {
   });
 });
 
-// ============ getTokenAgents参数契约（Designer观察项修复：limit→pageSize逐字对齐QueryAgentDto） ============
+// ============ getTokenAgents参数契约（对齐QueryAgentDto真实字段page/limit≤100——36a0f7b误诊回摆，QA实弹钉证） ============
 import { agentService } from '../agent.service';
 import api from '../api';
 
 describe('agentService.getTokenAgents - fetch-all参数契约', () => {
-  it('should_send_pageSize_param_matching_backend_QueryAgentDto', async () => {
+  it('should_send_limit_param_matching_backend_QueryAgentDto', async () => {
     const getSpy = vi.spyOn(api, 'get').mockResolvedValueOnce({
-      data: { data: { items: [], total: 0, page: 1, pageSize: 100 } },
+      data: { data: { items: [], total: 0, page: 1, limit: 100 } },
     });
-    await agentService.getTokenAgents({ page: 1, pageSize: 100 });
+    await agentService.getTokenAgents({ page: 1, limit: 100 });
+    // toHaveBeenCalledWith为全形匹配：params多出pageSize任意键即失败（天然防回归）
     expect(getSpy).toHaveBeenCalledWith('/agents', {
-      params: { page: 1, pageSize: 100 },
+      params: { page: 1, limit: 100 },
     });
     getSpy.mockRestore();
   });

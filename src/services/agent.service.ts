@@ -81,12 +81,14 @@ export const agentService = {
     return unwrapEnvelope<AgentTokenIssued>(response.data);
   },
   // V5聚合列表：分页版（Token管理页数据源，含tokenKeyId/expiresAt/lastApiAccessAt）
-  // 参数名逐字对齐后端QueryAgentDto（page/pageSize≤100）；limit是旧错名，被后端白名单静默忽略
+  // 参数名逐字对齐后端QueryAgentDto（page/limit≤100）。QA 3102@276a79b实弹钉证：后端仅收
+  // page+limit（forbidNonWhitelisted，发pageSize必400"property pageSize should not exist"），
+  // 响应体分页字段亦为limit——36a0f7b旧注释"limit被白名单忽略"系误诊，本提交回摆
   getTokenAgents: async (params?: {
     page?: number;
-    pageSize?: number;
+    limit?: number;
     search?: string;
-  }): Promise<{ items: Agent[]; total: number; page: number; pageSize: number }> => {
+  }): Promise<{ items: Agent[]; total: number; page: number; limit: number }> => {
     const response = await api.get('/agents', { params });
     return response.data.data;
   },

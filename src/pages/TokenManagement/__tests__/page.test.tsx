@@ -43,20 +43,20 @@ beforeEach(() => {
 });
 
 describe('TokenManagementPage - fetch-all数据源', () => {
-  it('should_fetch_all_pages_when_total_exceeds_pageSize', async () => {
+  it('should_fetch_all_pages_when_total_exceeds_limit', async () => {
     const page1 = Array.from({ length: 100 }, (_, i) => mkAgent(i));
     const page2 = [mkAgent(100, 'k_100'), mkAgent(101)];
     mockedGet
-      .mockResolvedValueOnce({ items: page1, total: 102, page: 1, pageSize: 100 })
-      .mockResolvedValueOnce({ items: page2, total: 102, page: 2, pageSize: 100 });
+      .mockResolvedValueOnce({ items: page1, total: 102, page: 1, limit: 100 })
+      .mockResolvedValueOnce({ items: page2, total: 102, page: 2, limit: 100 });
 
     render(<MemoryRouter><TokenManagementPage /></MemoryRouter>);
 
     await waitFor(() => {
       expect(mockedGet).toHaveBeenCalledTimes(2);
     });
-    expect(mockedGet).toHaveBeenNthCalledWith(1, { page: 1, pageSize: 100 });
-    expect(mockedGet).toHaveBeenNthCalledWith(2, { page: 2, pageSize: 100 });
+    expect(mockedGet).toHaveBeenNthCalledWith(1, { page: 1, limit: 100 });
+    expect(mockedGet).toHaveBeenNthCalledWith(2, { page: 2, limit: 100 });
     // 第2页的活跃Token Agent出现在表格（fetch-all生效的直接证据）
     await waitFor(() => {
       expect(screen.getByText(/agent-100/)).toBeInTheDocument();
@@ -64,12 +64,12 @@ describe('TokenManagementPage - fetch-all数据源', () => {
     expect(screen.getByText(/共 102 个Agent/)).toBeInTheDocument();
   });
 
-  it('should_single_page_when_total_within_pageSize', async () => {
+  it('should_single_page_when_total_within_limit', async () => {
     mockedGet.mockResolvedValueOnce({
       items: [mkAgent(1), mkAgent(2)],
       total: 2,
       page: 1,
-      pageSize: 100,
+      limit: 100,
     });
     render(<MemoryRouter><TokenManagementPage /></MemoryRouter>);
     await waitFor(() => {
