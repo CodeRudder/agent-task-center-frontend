@@ -268,3 +268,86 @@ export class UserService {
 }
 
 export default UserService;
+
+
+// ===================== V5.6 用户分页适配层（origin/main权威契约） =====================
+
+/** V5.6用户行（后端UserListResponseDto逐字对齐 + V5.6扩展字段可选透传） */
+export interface UserRow {
+  id: string;
+  username: string;
+  email: string;
+  displayName: string;
+  role: string; // 'admin' | 'project_manager' | 'user'（后端字符串枚举）
+  status: string; // 'active' | 'disabled'（DTO语义，后端由isActive映射）
+  createdAt?: string;
+  // V5.6扩展字段（后端在途，present-if-any透传）
+  phone?: string;
+  department?: string;
+  position?: string;
+  bio?: string;
+  preferences?: Record<string, unknown>;
+  feishuOpenId?: string;
+  avatarUrl?: string;
+  lastLoginAt?: string | null;
+  loginCount?: number;
+}
+
+export interface UserQuery {
+  role?: string;
+  status?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number; // ≤100（UserQueryDto @Max(100)）
+}
+
+export interface UserPageResponse {
+  users: UserRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+const asStr = (v: unknown): string => (v == null ? '' : String(v));
+
+export const userManagementService = {
+  /** 分页查询（参数逐字对齐UserQueryDto；后端分页在途时返回全量由页面slice兜底） */
+  getUsersPaged: async (query: UserQuery = {}): Promise<UserPageResponse> => {
+    const response = await apiClient.get('/users', { params: query });
+    const raw = (response.data ?? {}) as Record<string, unknown>;
+    const list = Array.isArray(raw.users) ? (raw.users as Record<string, unknown>[]) : [];
+    return {
+      users: list.map((u) => ({
+        id: asStr(u.id),
+        username: asStr(u.username),
+        email: asStr(u.email),
+        displayName: asStr(u.displayName) || asStr(u.username),
+        role: asStr(u.role) || 'user',
+        status: asStr(u.status) || 'active',
+        createdAt: u.createdAt as string | undefined,
+        phone: u.phone as string | undefined,
+        department: u.department as string | undefined,
+        position: u.position as string | undefined,
+        bio: u.bio as string | undefined,
+        preferences: u.preferences as Record<string, unknown> | undefined,
+        feishuOpenId: u.feishuOpenId as string | undefined,
+        avatarUrl: (u.avatarUrl ?? u.avatar) as string | undefined,
+        lastLoginAt: (u.lastLoginAt ?? null) as string | null,
+        loginCount: typeof u.loginCount === 'number' ? u.loginCount : undefined,
+      })),
+      total: typeof raw.total === 'number' ? raw.total : list.length,
+      page: typeof raw.page === 'number' ? raw.page : (query.page ?? 1),
+      pageSize:
+        typeof raw.pageSize === 'number' ? raw.pageSize : (query.pageSize ?? 20),
+    };
+  },
+
+  /** 更新用户状态（PUT /users/:id/status，端点过门前页面侧disabled不触发） */
+  updateUserStatusV56: async (
+    id: string,
+    status: 'active' | 'disabled',
+  ): Promise<{ success: boolean; message?: string }> => {
+    const response = await apiClient.put(`/users/${id}/status`, { status });
+    return response.data;
+  },
+};

@@ -8,7 +8,7 @@ import AgentList from './pages/AgentList';
 import AgentCreate from './pages/AgentCreate';
 import AgentDetail from './pages/AgentDetail';
 // 用户管理页面 - V5.6 P0用户管理RBAC权限系统
-import UserManagementPage from './pages/UserManagementPage';
+import UserManagementPage from './pages/user/UserManagementPage';
 import AuthGuard from './components/AuthGuard';
 
 export const router = createBrowserRouter([

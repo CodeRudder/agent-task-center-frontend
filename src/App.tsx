@@ -10,7 +10,7 @@ import TokenManagementPage from '@/pages/TokenManagement';
 import TaskListPage from '@/pages/TaskListPage';
 import TaskDetailPage from '@/pages/TaskDetailPage';
 import TaskTemplates from '@/pages/TaskTemplates';
-import UserManagementPage from '@/pages/UserManagementPage';
+import UserManagementPage from '@/pages/user/UserManagementPage';
 import AgentLoadSummary from '@/pages/AgentLoadSummary';
 import ToastContainer from '@/components/Toast';
 import Layout from '@/components/Layout';
