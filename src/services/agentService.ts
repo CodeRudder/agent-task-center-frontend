@@ -2,6 +2,7 @@
  * Agent API 服务
  */
 import apiClient from './api';
+import { unwrapEnvelope } from '@/types/api';
 import {
   Agent,
   TokenInfo,
@@ -38,7 +39,10 @@ export class AgentService {
     // 旧'/api/v1/agents'在VITE_API_URL非空环境=404）；QueryAgentDto收page+limit≤100（发pageSize必400，
     // QA 3102实弹钉证）；响应为全局envelope{success,data}→取data（旧直返envelope致.items恒undefined）
     const response = await apiClient.get('/agents', { params });
-    return response.data?.data ?? response.data;
+    // agents.controller手工内包装叠加全局envelope=双层信封，载荷在data.data.data（QA node实锤）
+    return unwrapEnvelope<PaginatedResponse<ExtendedAgent>>(
+      unwrapEnvelope(response.data),
+    );
   }
 
   /**
@@ -155,7 +159,7 @@ export class AgentService {
     // ⚠️ backend从无/agents/load-summary路由（出生即死，同history端点家族）——调用方catch(null)兜底；
     // 候后端交付或页面降级裁定，本方法不伪装可用
     const response = await apiClient.get('/agents/load-summary');
-    return response.data?.data ?? response.data;
+    return unwrapEnvelope<AgentLoadSummary>(unwrapEnvelope(response.data));
   }
 
   /**

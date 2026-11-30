@@ -17,7 +17,12 @@ describe('AgentService V5.2 P0', () => {
     it('应该成功获取Agent列表（含负载信息）', async () => {
       const mockResponse = {
         data: {
+          success: true,
+          statusCode: 200,
+          message: 'Success',
           data: {
+            success: true,
+            data: {
           items: [
             {
               id: '1',
@@ -35,8 +40,10 @@ describe('AgentService V5.2 P0', () => {
           limit: 100,
           total: 1,
           totalPages: 1,
+            },
+            timestamp: '2026-12-01T00:00:00Z',
           },
-          success: true,
+          timestamp: '2026-12-01T00:00:00Z',
         },
       };
 
