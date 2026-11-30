@@ -12,7 +12,6 @@ import {
   StatusHistoryItem,
   TaskStatus,
 } from '@/types/task';
-import { PaginatedResponse } from '@/types/api';
 import TaskService from '@/services/taskService';
 
 /**
@@ -125,20 +124,21 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       const mergedSorting = { ...get().sorting, ...sorting };
       const currentPage = page || get().pagination.page;
 
-      const response: PaginatedResponse<Task> = await TaskService.getTasks(
+      const response = await TaskService.getTasks(
         mergedFilters,
         mergedSorting,
         currentPage,
         get().pagination.pageSize
       );
 
+      // backend真形{items,total}（无page/totalPages）——分页元数据由本地推导
       set({
         tasks: response.items,
         pagination: {
-          page: response.page,
-          pageSize: response.pageSize,
+          page: currentPage,
+          pageSize: get().pagination.pageSize,
           total: response.total,
-          totalPages: response.totalPages,
+          totalPages: Math.max(1, Math.ceil(response.total / get().pagination.pageSize)),
         },
         filters: mergedFilters,
         sorting: mergedSorting,

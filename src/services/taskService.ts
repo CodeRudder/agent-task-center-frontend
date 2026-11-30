@@ -2,6 +2,7 @@
  * Task API 服务
  */
 import apiClient from './api';
+import { unwrapEnvelope } from '@/types/api';
 import {
   Task,
   TaskComment,
@@ -19,7 +20,6 @@ import {
   TaskTreeNode,
   SetDependenciesRequest,
 } from '@/types/task';
-import { PaginatedResponse } from '@/types/api';
 
 export class TaskService {
   /**
@@ -30,7 +30,7 @@ export class TaskService {
     sorting?: TaskSorting,
     page?: number,
     pageSize?: number
-  ): Promise<PaginatedResponse<Task>> {
+  ): Promise<{ items: Task[]; total: number }> {
     const params = {
       ...filters,
       ...sorting,
@@ -38,7 +38,9 @@ export class TaskService {
       pageSize,
     };
     const response = await apiClient.get('/tasks', { params });
-    return response.data;
+    // tasks域单层envelope（task.controller无手工双包）——零解包曾致live TaskList
+    // items恒undefined（#13第四形态；Architect 07:01 cut前必修裁定）
+    return unwrapEnvelope<{ items: Task[]; total: number }>(response.data);
   }
 
   /**
@@ -46,7 +48,7 @@ export class TaskService {
    */
   static async getTask(id: string): Promise<Task> {
     const response = await apiClient.get(`/tasks/${id}`);
-    return response.data;
+    return unwrapEnvelope<Task>(response.data);
   }
 
   /**
@@ -54,7 +56,7 @@ export class TaskService {
    */
   static async createTask(data: Partial<Task>): Promise<Task> {
     const response = await apiClient.post('/tasks', data);
-    return response.data;
+    return unwrapEnvelope<Task>(response.data);
   }
 
   /**
@@ -62,7 +64,7 @@ export class TaskService {
    */
   static async updateTask(id: string, data: Partial<Task>): Promise<Task> {
     const response = await apiClient.put(`/tasks/${id}`, data);
-    return response.data;
+    return unwrapEnvelope<Task>(response.data);
   }
 
   /**
@@ -195,7 +197,7 @@ export class TaskService {
     data: UpdateTaskStatusRequest
   ): Promise<Task> {
     const response = await apiClient.patch(`/tasks/${taskId}/status`, data);
-    return response.data;
+    return unwrapEnvelope<Task>(response.data);
   }
 
   /**
