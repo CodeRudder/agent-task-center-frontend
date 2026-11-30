@@ -10,7 +10,7 @@ import 'dayjs/locale/zh-cn';
 dayjs.extend(relativeTime);
 dayjs.locale('zh-cn');
 
-interface CommentListProps {
+export interface CommentListProps {
   taskId: string;
 }
 
@@ -197,4 +197,5 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
   );
 };
 
+export { CommentList };
 export default CommentList;
