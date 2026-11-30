@@ -46,8 +46,8 @@ import { message } from 'antd';
 const buildAgent = (overrides: Partial<Agent> = {}): Agent => ({
   id: 1,
   name: 'dev2',
-  type: 'developer',
-  status: 'online',
+  type: 'DEVELOPER',
+  status: 'ONLINE',
   capabilities: ['react', 'typescript'],
   maxConcurrentTasks: 3,
   currentTaskCount: 1,

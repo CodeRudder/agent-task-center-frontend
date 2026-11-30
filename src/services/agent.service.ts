@@ -3,8 +3,9 @@ import api from './api';
 export interface Agent {
   id: number;
   name: string;
-  type: 'developer' | 'tester' | 'designer' | 'manager';
-  status: 'online' | 'offline' | 'busy';
+  // BUG-V4-01：与后端DTO/DB大写枚举契约对齐
+  type: 'DEVELOPER' | 'DESIGNER' | 'QA' | 'ARCHITECT' | 'PM' | 'DEVOPS';
+  status: 'ONLINE' | 'OFFLINE' | 'BUSY';
   capabilities: string[];
   maxConcurrentTasks: number;
   currentTaskCount: number;

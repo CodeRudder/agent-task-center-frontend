@@ -69,8 +69,8 @@ const AgentList: React.FC = () => {
     return Math.round((current / max) * 100);
   };
 
-  const onlineCount = agents.filter((a) => a.status === 'online').length;
-  const busyCount = agents.filter((a) => a.status === 'busy').length;
+  const onlineCount = agents.filter((a) => a.status === 'ONLINE').length;
+  const busyCount = agents.filter((a) => a.status === 'BUSY').length;
 
   const columns = [
     {
@@ -212,9 +212,9 @@ const AgentList: React.FC = () => {
               value={statusFilter}
               onChange={setStatusFilter}
             >
-              <Option value="online">在线</Option>
-              <Option value="offline">离线</Option>
-              <Option value="busy">忙碌</Option>
+              <Option value="ONLINE">在线</Option>
+              <Option value="OFFLINE">离线</Option>
+              <Option value="BUSY">忙碌</Option>
             </Select>
           </div>
 
@@ -227,10 +227,12 @@ const AgentList: React.FC = () => {
               value={typeFilter}
               onChange={setTypeFilter}
             >
-              <Option value="developer">开发</Option>
-              <Option value="tester">测试</Option>
-              <Option value="designer">设计</Option>
-              <Option value="manager">管理</Option>
+              <Option value="DEVELOPER">开发</Option>
+              <Option value="DESIGNER">设计</Option>
+              <Option value="QA">测试</Option>
+              <Option value="ARCHITECT">架构</Option>
+              <Option value="PM">产品管理</Option>
+              <Option value="DEVOPS">运维</Option>
             </Select>
           </div>
         </Space>

@@ -176,9 +176,9 @@ const AgentLoadSummary: React.FC = () => {
 
   // 使用loadSummary数据或计算本地统计
   const totalAgents = loadSummary?.totalAgents || agents.length;
-  const onlineCount = loadSummary?.online || agents.filter((a) => a.status === 'online').length;
-  const offlineCount = loadSummary?.offline || agents.filter((a) => a.status === 'offline').length;
-  const busyCount = loadSummary?.busy || agents.filter((a) => a.status === 'busy').length;
+  const onlineCount = loadSummary?.online || agents.filter((a) => a.status === 'ONLINE').length;
+  const offlineCount = loadSummary?.offline || agents.filter((a) => a.status === 'OFFLINE').length;
+  const busyCount = loadSummary?.busy || agents.filter((a) => a.status === 'BUSY').length;
   const avgLoadPercentage = loadSummary?.avgLoadPercentage || 
     (agents.length > 0 
       ? agents.reduce((sum, a) => sum + (a.loadPercentage || 0), 0) / agents.length 

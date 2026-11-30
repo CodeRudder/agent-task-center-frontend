@@ -106,8 +106,8 @@ describe('AgentCreate - Submission', () => {
     mockCreateAgent.mockResolvedValueOnce({
       id: 1,
       name: '测试Agent',
-      type: 'developer',
-      status: 'offline',
+      type: 'DEVELOPER',
+      status: 'OFFLINE',
       capabilities: [],
       maxConcurrentTasks: 3,
       currentTaskCount: 0,
@@ -140,8 +140,8 @@ describe('AgentCreate - Submission', () => {
     mockCreateAgent.mockResolvedValueOnce({
       id: 2,
       name: '测试Agent',
-      type: 'developer',
-      status: 'offline',
+      type: 'DEVELOPER',
+      status: 'OFFLINE',
       capabilities: [],
       maxConcurrentTasks: 3,
       currentTaskCount: 0,
@@ -178,8 +178,8 @@ describe('AgentCreate - Token Modal Security', () => {
     mockCreateAgent.mockResolvedValueOnce({
       id: 3,
       name: '测试Agent',
-      type: 'developer',
-      status: 'offline',
+      type: 'DEVELOPER',
+      status: 'OFFLINE',
       capabilities: [],
       maxConcurrentTasks: 3,
       currentTaskCount: 0,

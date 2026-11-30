@@ -59,19 +59,21 @@ const AgentDetail: React.FC = () => {
 
   const getStatusColor = (status: string) => {
     const colorMap: Record<string, string> = {
-      online: 'success',
-      offline: 'default',
-      busy: 'warning',
+      ONLINE: 'success',
+      OFFLINE: 'default',
+      BUSY: 'warning',
     };
     return colorMap[status] || 'default';
   };
 
   const getTypeLabel = (type: string) => {
     const typeMap: Record<string, string> = {
-      developer: '开发',
-      tester: '测试',
-      designer: '设计',
-      manager: '管理',
+      DEVELOPER: '开发',
+      DESIGNER: '设计',
+      QA: '测试',
+      ARCHITECT: '架构',
+      PM: '产品管理',
+      DEVOPS: '运维',
     };
     return typeMap[type] || type;
   };

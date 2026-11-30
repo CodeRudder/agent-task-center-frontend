@@ -198,10 +198,10 @@ export default function TokenManagementPage() {
                 onChange={(e) => setTypeFilter(e.target.value as any)}
               >
                 <option value="all">全部类型</option>
-                <option value={AgentType.DEVELOPMENT}>开发</option>
-                <option value={AgentType.TESTING}>测试</option>
-                <option value={AgentType.DESIGN}>设计</option>
-                <option value={AgentType.OPERATIONS}>运维</option>
+                <option value={AgentType.DEVELOPER}>开发</option>
+                <option value={AgentType.QA}>测试</option>
+                <option value={AgentType.DESIGNER}>设计</option>
+                <option value={AgentType.DEVOPS}>运维</option>
               </select>
 
               <select

@@ -2,10 +2,11 @@
  * Agent相关类型定义
  */
 
+// BUG-V4-01修复：对齐后端DTO/DB大写枚举契约（3102/3011两后端一致）
 export enum AgentStatus {
-  ONLINE = 'online',
-  OFFLINE = 'offline',
-  BUSY = 'busy',
+  ONLINE = 'ONLINE',
+  OFFLINE = 'OFFLINE',
+  BUSY = 'BUSY',
 }
 
 export enum TokenStatus {
@@ -15,10 +16,12 @@ export enum TokenStatus {
 }
 
 export enum AgentType {
-  DEVELOPMENT = 'development',
-  TESTING = 'testing',
-  DESIGN = 'design',
-  OPERATIONS = 'operations',
+  DEVELOPER = 'DEVELOPER',
+  DESIGNER = 'DESIGNER',
+  QA = 'QA',
+  ARCHITECT = 'ARCHITECT',
+  PM = 'PM',
+  DEVOPS = 'DEVOPS',
 }
 
 export interface Agent {

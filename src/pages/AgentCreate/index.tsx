@@ -77,7 +77,7 @@ const AgentCreate: React.FC = () => {
           layout="vertical"
           onFinish={onFinish}
           initialValues={{
-            type: 'developer',
+            type: 'DEVELOPER',
             maxConcurrentTasks: 3,
           }}
         >
@@ -99,10 +99,13 @@ const AgentCreate: React.FC = () => {
             rules={[{ required: true, message: '请选择Agent类型' }]}
           >
             <Select placeholder="请选择Agent类型">
-              <Option value="developer">开发</Option>
-              <Option value="tester">测试</Option>
-              <Option value="designer">设计</Option>
-              <Option value="manager">管理</Option>
+              {/* BUG-V4-01：与后端DTO/DB枚举对齐（大写，六类） */}
+              <Option value="DEVELOPER">开发</Option>
+              <Option value="DESIGNER">设计</Option>
+              <Option value="QA">测试</Option>
+              <Option value="ARCHITECT">架构</Option>
+              <Option value="PM">产品管理</Option>
+              <Option value="DEVOPS">运维</Option>
             </Select>
           </Form.Item>
 
