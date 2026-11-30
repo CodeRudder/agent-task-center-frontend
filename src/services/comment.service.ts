@@ -37,25 +37,61 @@ export interface CommentListResponse {
   limit: number;
 }
 
+// ---- V5.7后端响应归一（origin/main权威契约）：author关系→user、username→name、pageSize→limit ----
+type RawComment = Record<string, unknown>;
+
+const asRecord = (v: unknown): Record<string, unknown> =>
+  (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+
+const asArray = (v: unknown): RawComment[] =>
+  (Array.isArray(v) ? (v as RawComment[]) : []);
+
+const mapComment = (raw: RawComment): Comment => ({
+  id: String(raw.id ?? ''),
+  taskId: String(raw.taskId ?? ''),
+  userId: String(raw.authorId ?? asRecord(raw.author).id ?? ''),
+  content: String(raw.content ?? ''),
+  mentions: asArray(raw.mentions).map((m) => ({
+    id: String(m.id ?? ''),
+    name: String(asRecord(m.mentionedUser).username ?? ''),
+  })),
+  replies: asArray(raw.replies).map(mapComment),
+  createdAt: String(raw.createdAt ?? ''),
+  updatedAt: String(raw.updatedAt ?? ''),
+  user: raw.author
+    ? {
+        id: String(asRecord(raw.author).id ?? ''),
+        name: String(asRecord(raw.author).username ?? asRecord(raw.author).name ?? '未知用户'),
+        avatar: asRecord(raw.author).avatar as string | undefined,
+      }
+    : undefined,
+});
+
 export const commentService = {
-  // 获取任务评论列表
+  // 获取任务评论列表（V5.7：GET /comments/task/:taskId，page/pageSize分页）
   getComments: async (taskId: string, page = 1, limit = 20): Promise<CommentListResponse> => {
-    const response = await api.get<CommentListResponse>(`/tasks/${taskId}/comments`, {
-      params: { page, limit }
+    const response = await api.get(`/comments/task/${taskId}`, {
+      params: { page, pageSize: limit },
     });
-    return response.data;
+    const raw = response.data ?? {};
+    return {
+      comments: (raw.comments ?? []).map(mapComment),
+      total: raw.total ?? 0,
+      page: raw.page ?? page,
+      limit: raw.pageSize ?? limit,
+    };
   },
 
-  // 创建评论
+  // 创建评论（V5.7：POST /comments，taskId入body）
   createComment: async (taskId: string, data: CreateCommentDTO): Promise<Comment> => {
-    const response = await api.post<Comment>(`/tasks/${taskId}/comments`, data);
-    return response.data;
+    const response = await api.post('/comments', { taskId, ...data });
+    return mapComment(response.data);
   },
 
   // 更新评论
   updateComment: async (commentId: string, data: UpdateCommentDTO): Promise<Comment> => {
-    const response = await api.put<Comment>(`/comments/${commentId}`, data);
-    return response.data;
+    const response = await api.put(`/comments/${commentId}`, data);
+    return mapComment(response.data);
   },
 
   // 删除评论
@@ -63,9 +99,5 @@ export const commentService = {
     await api.delete(`/comments/${commentId}`);
   },
 
-  // 获取评论历史
-  getCommentHistory: async (commentId: string): Promise<any[]> => {
-    const response = await api.get(`/comments/${commentId}/history`);
-    return response.data;
-  },
+
 };
