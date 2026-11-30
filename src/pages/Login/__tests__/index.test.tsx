@@ -139,16 +139,17 @@ describe('Login Component - Form Submission', () => {
   it('should_show_lockout_alert_and_disable_form_on_423', async () => {
     // V5规格1.3：账号锁定→红色Alert+按钮禁用+倒计时
     vi.mocked(authService.login).mockRejectedValueOnce({
-      response: { status: 423, data: { message: 'Account locked' } },
+      response: { status: 423, data: { message: 'Account locked', retryAfter: 900 } },
     });
     renderLogin();
     fillValidCredentials();
     fireEvent.click(screen.getByRole('button', { name: /登\s*录/ }));
 
+    // Designer裁定文案：剩余N分钟（服务端retryAfter向上取整），不用mm:ss
     await waitFor(() => {
-      expect(screen.getByText(/失败次数过多，账号已锁定，请15分钟后重试/)).toBeInTheDocument();
+      expect(screen.getByText('账号已锁定，请15分钟后重试')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /已锁定/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '已锁定' })).toBeDisabled();
   });
 
   it('should_navigate_to_redirect_param_after_login', async () => {

@@ -72,10 +72,12 @@ const Login: React.FC = () => {
     } catch (error) {
       const status = (error as { response?: { status?: number } }).response?.status;
       if (status === 423) {
-        // 规格1.3：账号锁定→红色Alert+按钮禁用+倒计时
+        // 规格1.3：账号锁定→按钮禁用；N取服务端retryAfter向上取整分钟（Designer裁定，避免客户端秒级漂移）
         setFailCount(MAX_FAILURES);
-        setLockRemaining(LOCK_DURATION_SECONDS);
-        setFormError(`失败次数过多，账号已锁定，请${LOCK_DURATION_SECONDS / 60}分钟后重试`);
+        const body = (error as { response?: { data?: { retryAfter?: number } } }).response?.data;
+        const retryAfterSec = typeof body?.retryAfter === 'number' ? body.retryAfter : LOCK_DURATION_SECONDS;
+        setLockRemaining(retryAfterSec);
+        setFormError(`账号已锁定，请${Math.ceil(retryAfterSec / 60)}分钟后重试`);
       } else if (status === 401 || status === 400) {
         const next = Math.min(failCount + 1, MAX_FAILURES);
         setFailCount(next);
@@ -126,7 +128,7 @@ const Login: React.FC = () => {
             showIcon
             message={
               lockRemaining > 0
-                ? `失败次数过多，账号已锁定，请${Math.ceil(lockRemaining / 60)}分钟后重试`
+                ? `账号已锁定，请${Math.ceil(lockRemaining / 60)}分钟后重试`
                 : formError
             }
             style={{ marginBottom: 16 }}
@@ -193,9 +195,7 @@ const Login: React.FC = () => {
               disabled={lockRemaining > 0}
               style={{ height: 48, fontSize: 16 }}
             >
-              {lockRemaining > 0
-                ? `已锁定（${Math.floor(lockRemaining / 60)}:${String(lockRemaining % 60).padStart(2, '0')}）`
-                : '登录'}
+              {lockRemaining > 0 ? '已锁定' : '登录'}
             </Button>
           </Form.Item>
 
