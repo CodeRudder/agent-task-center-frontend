@@ -1,163 +1,80 @@
-// ⚠️ QUARANTINED (2026-03-06, @claw2-dev2 分叉收敛triage):
-// 该测试套件针对早期组件版本编写，组件经V5.2~V5.7迭代后断言已漂移
-// (报"Found multiple elements"/文本找不到/按钮role变化)。
-// 组件本体已被QA验收在用，判定为测试陈旧而非产品缺陷。
-// TODO: 按当前组件行为重写断言后移除.skip (跟踪: V5 Sprint2)
+/**
+ * DeleteConfirmationDialog测试（V5重写：当前行为断言，替代2026-03-06隔离版）
+ */
+import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import DeleteConfirmationDialog, { DeleteConfirmationDialogProps } from '../index';
+import DeleteConfirmationDialog from '..';
 
-describe.skip('DeleteConfirmationDialog', () => {
-  const defaultProps: DeleteConfirmationDialogProps = {
-    isOpen: true,
-    onClose: vi.fn(),
-    onConfirm: vi.fn(),
-    title: '确认删除',
-    message: '确定要删除吗？此操作不可恢复。',
-    itemInfo: [
-      { label: '任务标题', value: '测试任务' },
-      { label: '任务ID', value: '123' }
-    ],
-    danger: true,
-  };
+const renderDialog = (props: Partial<Parameters<typeof DeleteConfirmationDialog>[0]> = {}) => {
+  const onClose = vi.fn();
+  const onConfirm = vi.fn();
+  render(
+    <DeleteConfirmationDialog
+      isOpen
+      title="确认删除任务"
+      message="确定要删除此任务吗？此操作不可恢复。"
+      onClose={onClose}
+      onConfirm={onConfirm}
+      {...props}
+    />,
+  );
+  return { onClose, onConfirm };
+};
 
-  describe.skip('渲染测试', () => {
-    it('应该正确渲染弹窗标题', () => {
-      render(<DeleteConfirmationDialog {...defaultProps} />);
-
-      expect(screen.getByText('确认删除')).toBeInTheDocument();
-    });
-
-    it('应该显示消息', () => {
-      render(<DeleteConfirmationDialog {...defaultProps} />);
-
-      expect(screen.getByText('确定要删除吗？此操作不可恢复。')).toBeInTheDocument();
-    });
-
-    it('应该显示项目信息', () => {
-      render(<DeleteConfirmationDialog {...defaultProps} />);
-
-      expect(screen.getByText('任务标题：测试任务')).toBeInTheDocument();
-      expect(screen.getByText('任务ID：123')).toBeInTheDocument();
-    });
-
-    it('应该显示警告信息', () => {
-      render(<DeleteConfirmationDialog {...defaultProps} />);
-
-      expect(screen.getByText('此操作不可恢复，请谨慎操作。')).toBeInTheDocument();
-    });
-
-    it('应该显示取消和确认按钮', () => {
-      render(<DeleteConfirmationDialog {...defaultProps} />);
-
-      expect(screen.getByText('取消')).toBeInTheDocument();
-      expect(screen.getByText('确认删除')).toBeInTheDocument();
-    });
+describe('DeleteConfirmationDialog', () => {
+  it('should_render_title_and_message_when_open', () => {
+    renderDialog();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('确认删除任务')).toBeInTheDocument();
+    expect(screen.getByText('确定要删除此任务吗？此操作不可恢复。')).toBeInTheDocument();
   });
 
-  describe.skip('交互测试', () => {
-    it('点击取消按钮应该调用onClose', () => {
-      const mockOnClose = vi.fn();
-      
-      render(
-        <DeleteConfirmationDialog 
-          {...defaultProps} 
-          onClose={mockOnClose}
-        />
-      );
-
-      const cancelButton = screen.getByText('取消');
-      fireEvent.click(cancelButton);
-
-      expect(mockOnClose).toHaveBeenCalledTimes(1);
-    });
-
-    it('点击确认删除按钮应该调用onConfirm', () => {
-      const mockOnConfirm = vi.fn();
-      
-      render(
-        <DeleteConfirmationDialog 
-          {...defaultProps} 
-          onConfirm={mockOnConfirm}
-        />
-      );
-
-      const confirmButton = screen.getByText('确认删除');
-      fireEvent.click(confirmButton);
-
-      expect(mockOnConfirm).toHaveBeenCalledTimes(1);
-    });
-
-    it('当isOpen为false时不应该渲染弹窗', () => {
-      render(<DeleteConfirmationDialog {...defaultProps} isOpen={false} />);
-
-      expect(screen.queryByText('确认删除')).not.toBeInTheDocument();
-    });
-
-    it('当danger为false时应该使用primary按钮', () => {
-      render(<DeleteConfirmationDialog {...defaultProps} danger={false} />);
-
-      const confirmButton = screen.getByText('确认删除');
-      expect(confirmButton).toBeInTheDocument();
-    });
+  it('should_not_render_when_closed', () => {
+    renderDialog({ isOpen: false });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  describe.skip('边界条件测试', () => {
-    it('没有itemInfo时不应该显示项目信息', () => {
-      render(
-        <DeleteConfirmationDialog 
-          {...defaultProps} 
-          itemInfo={undefined}
-        />
-      );
-
-      expect(screen.queryByText('任务标题：')).not.toBeInTheDocument();
+  it('should_render_item_info_rows', () => {
+    renderDialog({
+      itemInfo: [
+        { label: '任务名', value: '实现登录页' },
+        { label: '负责人', value: 'dev1' },
+      ],
     });
-
-    it('空itemInfo时不应该显示项目信息', () => {
-      render(
-        <DeleteConfirmationDialog 
-          {...defaultProps} 
-          itemInfo={[]}
-        />
-      );
-
-      expect(screen.queryByText('任务标题：')).not.toBeInTheDocument();
-    });
-
-    it('应该正确处理多条itemInfo', () => {
-      const multiItemInfo = [
-        { label: '项目1', value: '值1' },
-        { label: '项目2', value: '值2' },
-        { label: '项目3', value: '值3' }
-      ];
-
-      render(
-        <DeleteConfirmationDialog 
-          {...defaultProps} 
-          itemInfo={multiItemInfo}
-        />
-      );
-
-      expect(screen.getByText('项目1：值1')).toBeInTheDocument();
-      expect(screen.getByText('项目2：值2')).toBeInTheDocument();
-      expect(screen.getByText('项目3：值3')).toBeInTheDocument();
-    });
+    expect(screen.getByText('任务名')).toBeInTheDocument();
+    expect(screen.getByText('实现登录页')).toBeInTheDocument();
+    expect(screen.getByText('负责人')).toBeInTheDocument();
+    expect(screen.getByText('dev1')).toBeInTheDocument();
   });
 
-  describe.skip('可访问性测试', () => {
-    it('应该有正确的角色标识', () => {
-      render(<DeleteConfirmationDialog {...defaultProps} />);
+  it('should_call_onConfirm_with_default_confirm_text', () => {
+    const { onConfirm } = renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: /确\s*认\s*删\s*除/ }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
 
-      const modal = document.querySelector('[role="dialog"]');
-      expect(modal).toBeInTheDocument();
-    });
+  it('should_support_custom_confirm_text', () => {
+    const { onConfirm } = renderDialog({ confirmText: '确认撤销' });
+    fireEvent.click(screen.getByRole('button', { name: /确\s*认\s*撤\s*销/ }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
 
-    it('应该正确显示警告图标', () => {
-      render(<DeleteConfirmationDialog {...defaultProps} />);
+  it('should_call_onClose_on_cancel', () => {
+    const { onClose } = renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: /取\s*消/ }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 
-      const icons = document.querySelectorAll('svg');
-      expect(icons.length).toBeGreaterThan(0);
-    });
+  it('should_disable_buttons_while_loading', () => {
+    renderDialog({ loading: true });
+    expect(screen.getByRole('button', { name: /确\s*认\s*删\s*除/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /取\s*消/ })).toBeDisabled();
+  });
+
+  it('should_apply_danger_styling_by_default', () => {
+    renderDialog();
+    const iconWrap = screen.getByRole('dialog').querySelector('.bg-red-100');
+    expect(iconWrap).toBeInTheDocument();
   });
 });
