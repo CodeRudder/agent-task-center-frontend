@@ -3,6 +3,7 @@
  * 筛选逐字对齐UserQueryDto（role/status/search/page/pageSize）；写操作端点过门前disabled+Tooltip
  */
 import React, { useRef, useState } from 'react';
+import { message as antdMessage } from 'antd';
 import { Avatar, Button, Drawer, Input, Popconfirm, Select, Space, Table, Tag, Tooltip } from 'antd';
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
@@ -70,6 +71,8 @@ interface UserTableProps {
   onFiltersChange: (next: { role?: string; status?: string; search?: string }) => void;
   onPageChange: (page: number, pageSize: number) => void;
   onRowClick: (user: UserRow) => void;
+  /** 后端user模块过门激活开关：false=disabled+Tooltip（gated），true=Popconfirm+loading */
+  writeOpsEnabled?: boolean;
 }
 
 export const UserTable: React.FC<UserTableProps> = ({
@@ -82,9 +85,25 @@ export const UserTable: React.FC<UserTableProps> = ({
   onFiltersChange,
   onPageChange,
   onRowClick,
+  writeOpsEnabled = false, // 后端user模块过门激活开关（Designer激活清单）
 }) => {
   const [searchDraft, setSearchDraft] = useState(filters.search ?? '');
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   const debounceRef = useRef<number>();
+
+  // 禁用/启用（激活清单①：loading+error处理）
+  const handleStatusChange = async (record: UserRow) => {
+    const next = record.status === 'active' ? 'disabled' : 'active';
+    setStatusUpdatingId(record.id);
+    try {
+      await userManagementService.updateUserStatusV56(record.id, next);
+      antdMessage.success(`已${next === 'active' ? '启用' : '禁用'} ${record.displayName}`);
+    } catch {
+      antdMessage.error('状态变更失败，请稍后重试（以后端确认为准）');
+    } finally {
+      setStatusUpdatingId(null);
+    }
+  };
 
   // 搜索防抖300ms（规格§2）
   const handleSearch = (value: string) => {
@@ -136,26 +155,31 @@ export const UserTable: React.FC<UserTableProps> = ({
     {
       title: '操作',
       key: 'actions',
-      render: (_, record) => (
-        <Tooltip title="等V5.6后端过门">
-          {/* 端点过门前禁用（验收要点5：disabled+Tooltip占位，无死链接） */}
+      render: (_, record) => {
+        const label = record.status === 'active' ? '禁用' : '启用';
+        // gated：disabled+Tooltip占位，无Popconfirm包裹（激活清单②：死代码不进线）
+        if (!writeOpsEnabled) {
+          return (
+            <Tooltip title="等V5.6后端过门">
+              <Button type="link" size="small" disabled>
+                {label}
+              </Button>
+            </Tooltip>
+          );
+        }
+        return (
           <Popconfirm
             title="该用户将立即失去访问能力"
             okText="确认"
             cancelText="取消"
-            onConfirm={() =>
-              userManagementService.updateUserStatusV56(
-                record.id,
-                record.status === 'active' ? 'disabled' : 'active',
-              )
-            }
+            onConfirm={() => handleStatusChange(record)}
           >
-            <Button type="link" size="small" disabled>
-              {record.status === 'active' ? '禁用' : '启用'}
+            <Button type="link" size="small" loading={statusUpdatingId === record.id}>
+              {label}
             </Button>
           </Popconfirm>
-        </Tooltip>
-      ),
+        );
+      },
     },
   ];
 

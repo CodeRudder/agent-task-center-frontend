@@ -3,17 +3,19 @@
  */
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { message } from 'antd';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import UserManagementPage from '../../UserManagementPage';
 import { UserService, userManagementService } from '@/services/userService';
 import { applyFilter } from '../../components/userDisplay';
+import { UserTable } from '../../components/UserTable';
 
 vi.mock('@/services/userService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/userService')>();
   return {
     ...actual,
     UserService: { ...actual.UserService, getRoles: vi.fn(), getPermissions: vi.fn() },
-    userManagementService: { ...actual.userManagementService, getUsersPaged: vi.fn() },
+    userManagementService: { ...actual.userManagementService, getUsersPaged: vi.fn(), updateUserStatusV56: vi.fn() },
   };
 });
 
@@ -175,5 +177,64 @@ describe('UserManagementPage - V5.6 antd重写', () => {
     await waitFor(() => {
       expect(screen.getByText(/角色权限 — /)).toBeInTheDocument();
     });
+  });
+});
+
+
+// ============ 激活清单回归（Designer review）：writeOpsEnabled双分支 ============
+const actRow = {
+  id: 'u-act-1',
+  username: 'actu',
+  email: 'actu@x.com',
+  displayName: '激活员',
+  role: 'user',
+  status: 'active',
+  createdAt: '2026-11-30T00:00:00Z',
+};
+
+describe('UserTable - writeOpsEnabled激活清单', () => {
+  const baseProps = {
+    users: [actRow],
+    total: 1,
+    page: 1,
+    pageSize: 20,
+    loading: false,
+    filters: {},
+    onFiltersChange: vi.fn(),
+    onPageChange: vi.fn(),
+    onRowClick: vi.fn(),
+  };
+
+  it('should_render_disabled_button_without_popconfirm_when_gated', () => {
+    render(<UserTable {...baseProps} writeOpsEnabled={false} />);
+    expect(screen.getByRole('button', { name: '禁用' })).toBeDisabled();
+    expect(document.querySelector('.ant-popover')).toBeNull();
+  });
+
+  it('should_confirm_and_show_error_when_service_rejects_when_enabled', async () => {
+    const mockedUpdate = vi.mocked(userManagementService.updateUserStatusV56);
+    const errSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as unknown as void);
+    mockedUpdate.mockRejectedValueOnce(new Error('boom'));
+    render(<UserTable {...baseProps} writeOpsEnabled />);
+    fireEvent.click(screen.getByText('禁用'));
+    fireEvent.click(await screen.findByText(/确\s*认/));
+    await waitFor(() => {
+      expect(mockedUpdate).toHaveBeenCalledWith('u-act-1', 'disabled');
+      expect(errSpy).toHaveBeenCalled();
+    });
+    errSpy.mockRestore();
+  });
+
+  it('should_confirm_and_show_success_when_service_resolves_when_enabled', async () => {
+    const mockedUpdate = vi.mocked(userManagementService.updateUserStatusV56);
+    const okSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as unknown as void);
+    mockedUpdate.mockResolvedValueOnce(undefined as unknown as Awaited<ReturnType<typeof mockedUpdate>>);
+    render(<UserTable {...baseProps} writeOpsEnabled />);
+    fireEvent.click(screen.getByText('禁用'));
+    fireEvent.click(await screen.findByText(/确\s*认/));
+    await waitFor(() => {
+      expect(okSpy).toHaveBeenCalled();
+    });
+    okSpy.mockRestore();
   });
 });
