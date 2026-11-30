@@ -32,10 +32,13 @@ export class AgentService {
    * 获取Agent列表（含负载信息）- V5.2 P0
    */
   static async getAgentsWithLoad(
-    params?: PaginationParams & FilterParams
+    params?: PaginationParams & FilterParams & { limit?: number }
   ): Promise<PaginatedResponse<ExtendedAgent>> {
-    const response = await apiClient.get('/api/v1/agents', { params });
-    return response.data;
+    // 路径对齐backend agents.controller @Controller('agents')（api/v1前缀由baseURL承担，禁双前缀——
+    // 旧'/api/v1/agents'在VITE_API_URL非空环境=404）；QueryAgentDto收page+limit≤100（发pageSize必400，
+    // QA 3102实弹钉证）；响应为全局envelope{success,data}→取data（旧直返envelope致.items恒undefined）
+    const response = await apiClient.get('/agents', { params });
+    return response.data?.data ?? response.data;
   }
 
   /**
@@ -149,8 +152,10 @@ export class AgentService {
    * 获取负载汇总 - V5.2 P0
    */
   static async getLoadSummary(): Promise<AgentLoadSummary> {
-    const response = await apiClient.get('/api/v1/agents/load-summary');
-    return response.data;
+    // ⚠️ backend从无/agents/load-summary路由（出生即死，同history端点家族）——调用方catch(null)兜底；
+    // 候后端交付或页面降级裁定，本方法不伪装可用
+    const response = await apiClient.get('/agents/load-summary');
+    return response.data?.data ?? response.data;
   }
 
   /**

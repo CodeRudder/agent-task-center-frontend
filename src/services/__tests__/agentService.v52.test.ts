@@ -17,6 +17,7 @@ describe('AgentService V5.2 P0', () => {
     it('应该成功获取Agent列表（含负载信息）', async () => {
       const mockResponse = {
         data: {
+          data: {
           items: [
             {
               id: '1',
@@ -31,18 +32,21 @@ describe('AgentService V5.2 P0', () => {
             },
           ],
           page: 1,
-          pageSize: 20,
+          limit: 100,
           total: 1,
           totalPages: 1,
+          },
+          success: true,
         },
       };
 
       vi.mocked(apiClient.get).mockResolvedValue(mockResponse);
 
-      const result = await AgentService.getAgentsWithLoad({ page: 1 });
+      const result = await AgentService.getAgentsWithLoad({ page: 1, limit: 100 });
 
-      expect(apiClient.get).toHaveBeenCalledWith('/api/v1/agents', {
-        params: { page: 1 },
+      // 钉真实契约：路径/agents（baseURL承担/api/v1）+params仅page/limit（发pageSize=400）+envelope解包
+      expect(apiClient.get).toHaveBeenCalledWith('/agents', {
+        params: { page: 1, limit: 100 },
       });
       expect(result.items).toHaveLength(1);
       expect(result.items[0].loadPercentage).toBe(60);
@@ -117,7 +121,7 @@ describe('AgentService V5.2 P0', () => {
 
       const result = await AgentService.getLoadSummary();
 
-      expect(apiClient.get).toHaveBeenCalledWith('/api/v1/agents/load-summary');
+      expect(apiClient.get).toHaveBeenCalledWith('/agents/load-summary');
       expect(result.totalAgents).toBe(10);
       expect(result.avgLoadPercentage).toBe(50);
     });

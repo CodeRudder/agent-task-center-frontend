@@ -58,7 +58,7 @@ const AgentLoadSummary: React.FC = () => {
     setLoading(true);
     try {
       const [agentsResponse, summaryResponse] = await Promise.all([
-        AgentService.getAgentsWithLoad({ page: 1, pageSize: 100 }).catch(() => ({ items: [] })),
+        AgentService.getAgentsWithLoad({ page: 1, limit: 100 }).catch(() => ({ items: [] })),
         AgentService.getLoadSummary().catch(() => null),
       ]);
 
