@@ -38,7 +38,6 @@ const TaskCard: React.FC<TaskCardProps> = ({
   task,
   onEdit,
   onDelete,
-  deleteLoading = false,
 }) => {
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
   const isTaskOverdue = isOverdue(task.dueDate);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Card,
@@ -11,8 +11,6 @@ import {
   message,
   Spin,
   Avatar,
-  Form,
-  Input,
 } from 'antd';
 import {
   EditOutlined,
@@ -26,8 +24,6 @@ import { mapLegacyStatus } from '../../types/task';
 import { useTaskStore } from '../../stores/task.store';
 import { formatDate, getPriorityColor } from '../../utils/storage';
 import CommentList from '../../components/Comment/CommentList';
-
-const { TextArea } = Input;
 
 // V5终审3态：legacy值先归一
 const getStatusColor = (status: string): string => {
@@ -53,16 +49,11 @@ const getStatusText = (status: string): string => {
 const TaskDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { updateTask, removeTask } = useTaskStore();
+  const { removeTask } = useTaskStore();
   const [task, setTask] = useState<Task | null>(null);
   const [loading, setLoading] = useState(true);
-  const [comment, setComment] = useState('');
 
-  useEffect(() => {
-    loadTask();
-  }, [id]);
-
-  const loadTask = async () => {
+  const loadTask = useCallback(async () => {
     if (!id) return;
     
     try {
@@ -75,7 +66,11 @@ const TaskDetail: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id, navigate]);
+
+  useEffect(() => {
+    loadTask();
+  }, [loadTask]);
 
   const handleDelete = async () => {
     if (!task) return;

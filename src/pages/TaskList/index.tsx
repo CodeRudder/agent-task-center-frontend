@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Row, Col, Card, Button, Modal, Form, Input, Select, DatePicker, InputNumber, message, Space } from 'antd';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Row, Col, Button, Modal, Form, Input, Select, DatePicker, InputNumber, message } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import TaskCard from '../../components/TaskCard';
@@ -18,11 +18,7 @@ const TaskList: React.FC = () => {
   const [deleteLoading, setDeleteLoading] = useState<number | null>(null);
   const [form] = Form.useForm();
 
-  // 初始加载任务
-  useEffect(() => {
-    loadTasks();
-  }, []);
-
+  
   // 轮询更新任务（30秒间隔）
 //   const { loading: pollingLoading } = usePolling<{ tasks: Task[]; total: number }>({
 //     url: '/tasks',
@@ -31,14 +27,19 @@ const TaskList: React.FC = () => {
 //   });
 // 
 //   // 加载任务列表
-  const loadTasks = async () => {
+  const loadTasks = useCallback(async () => {
     try {
       const response = await taskService.getTasks();
       setTasks(response.tasks);
     } catch (error) {
       message.error('加载任务失败');
     }
-  };
+  }, [setTasks]);
+
+  // 初始加载任务
+  useEffect(() => {
+    loadTasks();
+  }, [loadTasks]);
 
   // 打开创建模态框
   const handleCreate = () => {
@@ -225,11 +226,11 @@ const TaskList: React.FC = () => {
               name="progress"
               label="进度"
             >
-              <InputNumber
+              <InputNumber<number>
                 min={0}
                 max={100}
                 formatter={(value) => `${value}%`}
-                parser={(value) => value?.replace('%', '') as any}
+                parser={(value) => Number(value?.replace('%', '') ?? 0)}
               />
             </Form.Item>
           )}

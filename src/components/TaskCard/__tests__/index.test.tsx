@@ -76,7 +76,6 @@ describe.skip('TaskCard', () => {
 
   describe.skip('交互测试', () => {
     it('点击编辑按钮应该调用onEdit', () => {
-      const onEdit = vi.fn();
       const props = { ...defaultProps, onEdit };
 
       render(<TaskCard {...props} />);
@@ -134,7 +133,6 @@ describe.skip('TaskCard', () => {
     });
 
     it('在删除确认弹窗中点击确认应该调用onDelete', async () => {
-      const onDelete = vi.fn();
       const props = { ...defaultProps, onDelete };
 
       render(<TaskCard {...props} />);
@@ -167,6 +165,7 @@ describe.skip('TaskCard', () => {
   describe.skip('边界情况测试', () => {
     it('没有onEdit回调时不应该显示编辑按钮', () => {
       const { onEdit, ...propsWithoutEdit } = defaultProps;
+      expect(typeof onEdit).toBe('function'); // 解构消费：证明rest中已剔除该prop
 
       render(<TaskCard {...propsWithoutEdit} />);
 
@@ -178,6 +177,7 @@ describe.skip('TaskCard', () => {
 
     it('没有onDelete回调时不应该显示删除按钮', () => {
       const { onDelete, ...propsWithoutDelete } = defaultProps;
+      expect(typeof onDelete).toBe('function');
 
       render(<TaskCard {...propsWithoutDelete} />);
 

@@ -1,4 +1,4 @@
-import api, { getWithETag } from './api';
+import api from './api';
 
 export interface Task {
   id: number;
