@@ -31,6 +31,7 @@ const AgentLoadSummary: React.FC = () => {
   const [agents, setAgents] = useState<ExtendedAgent[]>([]);
   const [loadSummary, setLoadSummary] = useState<AgentLoadSummary | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(false);
 
   useEffect(() => {
@@ -58,15 +59,19 @@ const AgentLoadSummary: React.FC = () => {
     setLoading(true);
     try {
       const [agentsResponse, summaryResponse] = await Promise.all([
-        AgentService.getAgentsWithLoad({ page: 1, limit: 100 }).catch(() => ({ items: [] })),
-        AgentService.getLoadSummary().catch(() => null),
+        AgentService.getAgentsWithLoad({ page: 1, limit: 100 }),
+        AgentService.getLoadSummary(),
       ]);
 
       setAgents(agentsResponse.items || []);
       setLoadSummary(summaryResponse);
+      setLoadError(null);
     } catch (error) {
+      // Architect规格：禁静默降级空数据（假数据>报错的信任代价）——显性错误态+重试动线
       console.error('加载数据失败:', error);
-      message.error('加载数据失败');
+      setLoadError('加载失败，请稍后重试');
+      setAgents([]);
+      setLoadSummary(null);
     } finally {
       setLoading(false);
     }
@@ -226,6 +231,22 @@ const AgentLoadSummary: React.FC = () => {
           </Button>
         </Space>
       </div>
+
+      {/* 显性错误态（禁静默空数据） */}
+      {loadError && (
+        <Alert
+          message="加载失败"
+          description={loadError}
+          type="error"
+          showIcon
+          style={{ marginBottom: 24 }}
+          action={
+            <Button size="small" onClick={loadData}>
+              重试
+            </Button>
+          }
+        />
+      )}
 
       {/* 负载预警 */}
       {overloadedAgents.length > 0 && (
