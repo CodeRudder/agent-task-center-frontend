@@ -70,4 +70,15 @@ describe('TaskDetail - TD-003/T2 404-for-both中性页', () => {
     });
     expect(screen.queryByText('任务不存在或您无权访问')).not.toBeInTheDocument();
   });
+
+  it('should_render_neutral_page_when_getTask_returns_400_no_toast', async () => {
+    mockedGetTask.mockRejectedValueOnce({
+      response: { status: 400, data: { message: 'Bad Request' } },
+    });
+    renderPage();
+    await waitFor(() => expect(mockedGetTask).toHaveBeenCalledTimes(1));
+    // F1A-4：垃圾id→400→与404同一中性页（无差异响应防探测），禁toast禁跳转
+    expect(await screen.findByText(/任\s*务\s*不\s*存\s*在/)).toBeTruthy();
+    expect(message.error).not.toHaveBeenCalled();
+  });
 });

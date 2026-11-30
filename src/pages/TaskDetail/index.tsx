@@ -63,9 +63,10 @@ const TaskDetail: React.FC = () => {
       const taskData = await taskService.getTask(id); // uuid直传，parseInt=NaN病（F1接线A方案）
       setTask(taskData);
     } catch (error) {
-      // TD-003/T2口径：404-for-both——不存在与无访问同一中性文案（防存在探测），禁跳转禁toast
+      // TD-003/T2口径+F1A-4：404/400同中性页——不存在/无访问/垃圾id（ParseUUIDPipe
+      // 400）无差异响应防探测，禁跳转禁toast；其余（网络/5xx）保legacy链
       const status = (error as { response?: { status?: number } }).response?.status;
-      if (status === 404) {
+      if (status === 404 || status === 400) {
         setNotFound(true);
       } else {
         message.error('加载任务失败');
