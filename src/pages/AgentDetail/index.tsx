@@ -36,7 +36,7 @@ const AgentDetail: React.FC = () => {
   const [newToken, setNewToken] = useState('');
   const [copied, setCopied] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
-  const agentId = id ? parseInt(id) : null;
+  const agentId = id ?? null; // 后端UUID字符串，禁止parseInt截断
 
   const loadAgent = useCallback(async () => {
     if (!agentId) return;
@@ -88,9 +88,9 @@ const AgentDetail: React.FC = () => {
     
     try {
       setRegenerating(true);
-      const result = await agentService.regenerateToken(agentId);
-      if (result?.apiToken) {
-        setNewToken(result.apiToken);
+      const result = await agentService.regenerateApiToken(agentId);
+      if (result?.token) {
+        setNewToken(result.token);
         setTokenModalVisible(true);
         message.success('Token重新生成成功');
         // 刷新Agent数据

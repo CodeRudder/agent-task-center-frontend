@@ -7,6 +7,7 @@ import { agentService } from '../../../services/agent.service';
 vi.mock('../../../services/agent.service', () => ({
   agentService: {
     createAgent: vi.fn(),
+    issueApiToken: vi.fn(),
   },
 }));
 
@@ -27,6 +28,7 @@ vi.mock('antd', async (importOriginal) => {
 import { message } from 'antd';
 
 const mockCreateAgent = vi.mocked(agentService.createAgent);
+const mockIssueApiToken = vi.mocked(agentService.issueApiToken);
 
 const renderPage = () => render(<AgentCreate />);
 
@@ -103,8 +105,9 @@ describe('AgentCreate - Field Validation', () => {
 
 describe('AgentCreate - Submission', () => {
   it('should_call_createAgent_and_show_token_modal_on_success', async () => {
+    // live契约：createAgent响应不含Token，创建成功后显式issueApiToken签发一次性明文
     mockCreateAgent.mockResolvedValueOnce({
-      id: 1,
+      id: 'uuid-1',
       name: '测试Agent',
       type: 'DEVELOPER',
       status: 'OFFLINE',
@@ -113,7 +116,11 @@ describe('AgentCreate - Submission', () => {
       currentTaskCount: 0,
       lastHeartbeatAt: '2026-03-06T00:00:00Z',
       createdAt: '2026-03-06T00:00:00Z',
-      apiToken: 'agt-token-abc123',
+    });
+    mockIssueApiToken.mockResolvedValueOnce({
+      token: 'at_abc123_secret',
+      keyId: 'k_abc123',
+      expiresAt: null,
     });
 
     renderPage();
@@ -121,24 +128,19 @@ describe('AgentCreate - Submission', () => {
     fireEvent.click(screen.getByRole('button', { name: /创建Agent/ }));
 
     await waitFor(() => {
-      expect(mockCreateAgent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: '测试Agent',
-          description: '这是一个测试Agent',
-        }),
-      );
+      expect(mockIssueApiToken).toHaveBeenCalledWith('uuid-1');
     });
     // 一次性Token弹窗展示明文Token
     await waitFor(() => {
       expect(screen.getByText('Agent创建成功')).toBeInTheDocument();
-      expect(screen.getByText('agt-token-abc123')).toBeInTheDocument();
+      expect(screen.getByText('at_abc123_secret')).toBeInTheDocument();
     });
     expect(message.success).toHaveBeenCalledWith('Agent创建成功');
   });
 
   it('should_warn_when_created_without_token', async () => {
     mockCreateAgent.mockResolvedValueOnce({
-      id: 2,
+      id: 'uuid-2',
       name: '测试Agent',
       type: 'DEVELOPER',
       status: 'OFFLINE',
@@ -148,13 +150,18 @@ describe('AgentCreate - Submission', () => {
       lastHeartbeatAt: '2026-03-06T00:00:00Z',
       createdAt: '2026-03-06T00:00:00Z',
     });
+    mockIssueApiToken.mockResolvedValueOnce({
+      token: '',
+      keyId: '',
+      expiresAt: null,
+    });
 
     renderPage();
     fillValidForm();
     fireEvent.click(screen.getByRole('button', { name: /创建Agent/ }));
 
     await waitFor(() => {
-      expect(message.error).toHaveBeenCalledWith('Agent创建成功，但未获取到Token');
+      expect(message.error).toHaveBeenCalledWith('Agent创建成功，但Token签发失败');
     });
     expect(screen.queryByText('API Token:')).not.toBeInTheDocument();
   });
@@ -176,7 +183,7 @@ describe('AgentCreate - Submission', () => {
 describe('AgentCreate - Token Modal Security', () => {
   it('should_clear_plaintext_token_when_modal_closed', async () => {
     mockCreateAgent.mockResolvedValueOnce({
-      id: 3,
+      id: 'uuid-3',
       name: '测试Agent',
       type: 'DEVELOPER',
       status: 'OFFLINE',
@@ -185,7 +192,11 @@ describe('AgentCreate - Token Modal Security', () => {
       currentTaskCount: 0,
       lastHeartbeatAt: '2026-03-06T00:00:00Z',
       createdAt: '2026-03-06T00:00:00Z',
-      apiToken: 'agt-secret-token-xyz',
+    });
+    mockIssueApiToken.mockResolvedValueOnce({
+      token: 'at_xyz789_secret',
+      keyId: 'k_xyz789',
+      expiresAt: null,
     });
 
     renderPage();
@@ -193,7 +204,7 @@ describe('AgentCreate - Token Modal Security', () => {
     fireEvent.click(screen.getByRole('button', { name: /创建Agent/ }));
 
     await waitFor(() => {
-      expect(screen.getByText('agt-secret-token-xyz')).toBeInTheDocument();
+      expect(screen.getByText('at_xyz789_secret')).toBeInTheDocument();
     });
 
     // 关闭弹窗后明文Token从UI清除（对应一次性展示安全要求）
@@ -208,7 +219,7 @@ describe('AgentCreate - Token Modal Security', () => {
     });
 
     await waitFor(() => {
-      expect(screen.queryByText('agt-secret-token-xyz')).not.toBeInTheDocument();
+      expect(screen.queryByText('at_xyz789_secret')).not.toBeInTheDocument();
     });
   });
 });

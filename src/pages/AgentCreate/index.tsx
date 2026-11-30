@@ -36,7 +36,7 @@ const AgentCreate: React.FC = () => {
     setLoading(true);
     try {
       const { agentService } = await import('../../services/agent.service');
-      const result = await agentService.createAgent({
+      const created = await agentService.createAgent({
         name: values.name,
         type: values.type,
         description: values.description,
@@ -44,13 +44,15 @@ const AgentCreate: React.FC = () => {
         maxConcurrentTasks: values.maxConcurrentTasks,
       });
 
-      if (result?.apiToken) {
-        setToken(result.apiToken);
+      // live契约：POST /agents不返回Token（仅keyId/过期时间），创建成功后显式签发一次性Token
+      const issued = await agentService.issueApiToken(created.id);
+      if (issued?.token) {
+        setToken(issued.token);
         setTokenModalVisible(true);
         message.success('Agent创建成功');
         form.resetFields();
       } else {
-        message.error('Agent创建成功，但未获取到Token');
+        message.error('Agent创建成功，但Token签发失败');
         form.resetFields();
       }
     } catch (error) {

@@ -1,7 +1,9 @@
 import api from './api';
+import { unwrapEnvelope } from '@/types/api';
+import type { AgentTokenIssued } from '@/types';
 
 export interface Agent {
-  id: number;
+  id: string; // 后端UUID（ParseUUIDPipe）
   name: string;
   // BUG-V4-01：与后端DTO/DB大写枚举契约对齐
   type: 'DEVELOPER' | 'DESIGNER' | 'QA' | 'ARCHITECT' | 'PM' | 'DEVOPS';
@@ -15,6 +17,10 @@ export interface Agent {
   // ADR-002 Token生命周期字段（后端Dev1落地后生效，前端已做undefined兜底）
   tokenCreatedAt?: string;
   tokenExpiresAt?: string;
+  // V5聚合列表字段（GET /agents DTO实返，designer v1.1）
+  tokenKeyId?: string | null;
+  apiTokenExpiresAt?: string | null;
+  lastApiAccessAt?: string | null;
 }
 
 export const agentService = {
@@ -28,7 +34,7 @@ export const agentService = {
   },
 
   // 获取Agent详情
-  getAgent: async (id: number): Promise<Agent> => {
+  getAgent: async (id: string): Promise<Agent> => {
     const response = await api.get(`/agents/${id}`);
     return response.data.data;
   },
@@ -46,19 +52,41 @@ export const agentService = {
   },
 
   // 更新Agent
-  updateAgent: async (id: number, data: Partial<Agent>): Promise<Agent> => {
+  updateAgent: async (id: string, data: Partial<Agent>): Promise<Agent> => {
     const response = await api.patch(`/agents/${id}`, data);
     return response.data.data;
   },
 
   // 删除Agent
-  deleteAgent: async (id: number): Promise<void> => {
+  deleteAgent: async (id: string): Promise<void> => {
     await api.delete(`/agents/${id}`);
   },
 
-  // 重新生成Agent Token
-  regenerateToken: async (id: number): Promise<{ apiToken: string; expiresAt: string }> => {
-    const response = await api.post(`/agents/${id}/api-token/regenerate`);
+  // V5 Token管理：生成/撤销（明文仅一次性下发，列表零明文/零哈希）
+  issueApiToken: async (
+    id: string,
+    body?: { expiresInDays?: number; note?: string }, // 后端参数片落地前被忽略，向前兼容
+  ): Promise<AgentTokenIssued> => {
+    const response = await api.post(`/agents/${id}/api-token`, body);
+    return unwrapEnvelope<AgentTokenIssued>(response.data);
+  },
+  revokeApiToken: async (id: string): Promise<void> => {
+    await api.delete(`/agents/${id}/api-token`);
+  },
+  regenerateApiToken: async (
+    id: string,
+    body?: { expiresInDays?: number; note?: string },
+  ): Promise<AgentTokenIssued> => {
+    const response = await api.post(`/agents/${id}/api-token/regenerate`, body);
+    return unwrapEnvelope<AgentTokenIssued>(response.data);
+  },
+  // V5聚合列表：分页版（Token管理页数据源，含tokenKeyId/expiresAt/lastApiAccessAt）
+  getTokenAgents: async (params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+  }): Promise<{ items: Agent[]; total: number; page: number; limit: number }> => {
+    const response = await api.get('/agents', { params });
     return response.data.data;
   },
 };

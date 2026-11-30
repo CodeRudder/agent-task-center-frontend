@@ -32,11 +32,12 @@ export const AgentListItem: React.FC<AgentListItemProps> = ({
 }) => {
   const loadRate = formatLoadRate(agent.currentTasks, agent.maxTasks);
 
+  // designer v1.1三态：未生成/活跃/已过期（撤销→回未生成占位）
   const tokenStatusConfig = {
-    [TokenStatus.GENERATED]: { text: '已生成', color: 'success' },
-    [TokenStatus.REVOKED]: { text: '已撤销', color: 'danger' },
+    [TokenStatus.ACTIVE]: { text: '活跃', color: 'success' },
+    [TokenStatus.EXPIRED]: { text: '已过期', color: 'info' },
     [TokenStatus.NONE]: { text: '未生成', color: 'warning' },
-  };
+  } as const;
 
   const statusConfig = {
     [AgentStatus.ONLINE]: 'online',
@@ -82,7 +83,7 @@ export const AgentListItem: React.FC<AgentListItemProps> = ({
       {/* Token状态 */}
       <div className="w-24 flex-shrink-0">
         <StatusBadge
-          status={tokenStatusConfig[agent.tokenStatus].color as any}
+          status={tokenStatusConfig[agent.tokenStatus].color}
           text={tokenStatusConfig[agent.tokenStatus].text}
           size="sm"
         />
@@ -185,7 +186,7 @@ const AgentActionMenu: React.FC<AgentActionMenuProps> = ({
               </button>
             )}
 
-            {agent.tokenStatus === TokenStatus.GENERATED && (
+            {agent.tokenStatus === TokenStatus.ACTIVE && (
               <>
                 <button
                   onClick={() => {

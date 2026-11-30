@@ -5,7 +5,7 @@ import AgentDetail from '../index';
 import { agentService, Agent } from '../../../services/agent.service';
 
 // 可配置的路由参数，便于测试无效id等场景
-const mockParams: Record<string, string> = { id: '1' };
+const mockParams: Record<string, string> = { id: 'uuid-agent-1' };
 const mockNavigate = vi.fn();
 
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -24,7 +24,7 @@ vi.mock('../../../services/agent.service', () => ({
     getAgent: vi.fn(),
     createAgent: vi.fn(),
     deleteAgent: vi.fn(),
-    regenerateToken: vi.fn(),
+    regenerateApiToken: vi.fn(),
   },
 }));
 
@@ -44,7 +44,7 @@ vi.mock('antd', async (importOriginal) => {
 import { message } from 'antd';
 
 const buildAgent = (overrides: Partial<Agent> = {}): Agent => ({
-  id: 1,
+  id: 'uuid-agent-1',
   name: 'dev2',
   type: 'DEVELOPER',
   status: 'ONLINE',
@@ -63,7 +63,7 @@ const renderPage = () => render(<AgentDetail />);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockParams.id = '1';
+  mockParams.id = 'uuid-agent-1';
   mockAgentService.getAgent.mockResolvedValue(buildAgent());
 });
 
@@ -74,7 +74,7 @@ describe('AgentDetail - Loading', () => {
     await waitFor(() => {
       expect(screen.getByText('dev2')).toBeInTheDocument();
     });
-    expect(mockAgentService.getAgent).toHaveBeenCalledWith(1);
+    expect(mockAgentService.getAgent).toHaveBeenCalledWith('uuid-agent-1');
     expect(screen.getByText('开发')).toBeInTheDocument(); // 类型标签
     expect(screen.getByText('ONLINE')).toBeInTheDocument(); // 状态标签
     expect(screen.getByText('react')).toBeInTheDocument(); // 能力标签
@@ -96,8 +96,9 @@ describe('AgentDetail - Loading', () => {
 
 describe('AgentDetail - Token Regeneration', () => {
   it('should_show_one_time_modal_with_new_token_after_regenerate', async () => {
-    mockAgentService.regenerateToken.mockResolvedValueOnce({
-      apiToken: 'agt-brand-new-token',
+    mockAgentService.regenerateApiToken.mockResolvedValueOnce({
+      token: 'at_brand-new-token_secret',
+      keyId: 'k_new',
       expiresAt: '2026-04-06T00:00:00Z',
     });
 
@@ -107,8 +108,8 @@ describe('AgentDetail - Token Regeneration', () => {
     fireEvent.click(screen.getByRole('button', { name: /重新生成Token/ }));
 
     await waitFor(() => {
-      expect(mockAgentService.regenerateToken).toHaveBeenCalledWith(1);
-      expect(screen.getByText('agt-brand-new-token')).toBeInTheDocument();
+      expect(mockAgentService.regenerateApiToken).toHaveBeenCalledWith('uuid-agent-1');
+      expect(screen.getByText('at_brand-new-token_secret')).toBeInTheDocument();
     });
     expect(message.success).toHaveBeenCalledWith('Token重新生成成功');
     // 重新生成后刷新Agent数据
@@ -116,8 +117,9 @@ describe('AgentDetail - Token Regeneration', () => {
   });
 
   it('should_clear_plaintext_token_when_modal_closed', async () => {
-    mockAgentService.regenerateToken.mockResolvedValueOnce({
-      apiToken: 'agt-temp-token',
+    mockAgentService.regenerateApiToken.mockResolvedValueOnce({
+      token: 'at_temp-token_secret',
+      keyId: 'k_temp',
       expiresAt: '2026-04-06T00:00:00Z',
     });
 
@@ -125,7 +127,7 @@ describe('AgentDetail - Token Regeneration', () => {
     await screen.findByText('dev2');
     fireEvent.click(screen.getByRole('button', { name: /重新生成Token/ }));
     await waitFor(() => {
-      expect(screen.getByText('agt-temp-token')).toBeInTheDocument();
+      expect(screen.getByText('at_temp-token_secret')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: /我已复制Token/ }));
@@ -139,12 +141,12 @@ describe('AgentDetail - Token Regeneration', () => {
     });
 
     await waitFor(() => {
-      expect(screen.queryByText('agt-temp-token')).not.toBeInTheDocument();
+      expect(screen.queryByText('at_temp-token_secret')).not.toBeInTheDocument();
     });
   });
 
   it('should_show_error_when_regenerate_fails', async () => {
-    mockAgentService.regenerateToken.mockRejectedValueOnce(new Error('500'));
+    mockAgentService.regenerateApiToken.mockRejectedValueOnce(new Error('500'));
 
     renderPage();
     await screen.findByText('dev2');
@@ -181,7 +183,7 @@ describe('AgentDetail - Delete', () => {
     fireEvent.click(confirmBtn);
 
     await waitFor(() => {
-      expect(mockAgentService.deleteAgent).toHaveBeenCalledWith(1);
+      expect(mockAgentService.deleteAgent).toHaveBeenCalledWith('uuid-agent-1');
       expect(message.success).toHaveBeenCalledWith('Agent删除成功');
       expect(mockNavigate).toHaveBeenCalledWith('/agents');
     });

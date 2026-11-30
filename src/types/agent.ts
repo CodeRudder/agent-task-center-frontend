@@ -9,11 +9,24 @@ export enum AgentStatus {
   BUSY = 'BUSY',
 }
 
+// designer v1.1：未生成/活跃/已过期（撤销→回未生成占位，单Token轮换）
 export enum TokenStatus {
-  GENERATED = 'generated',
-  REVOKED = 'revoked',
   NONE = 'none',
+  ACTIVE = 'active',
+  EXPIRED = 'expired',
 }
+
+/** 由列表DTO字段推导Token展示状态（服务端为权威） */
+export const deriveTokenState = (
+  tokenKeyId?: string | null,
+  apiTokenExpiresAt?: string | null,
+): TokenStatus => {
+  if (!tokenKeyId) return TokenStatus.NONE;
+  if (!apiTokenExpiresAt) return TokenStatus.ACTIVE; // 永久
+  return new Date(apiTokenExpiresAt).getTime() <= Date.now()
+    ? TokenStatus.EXPIRED
+    : TokenStatus.ACTIVE;
+};
 
 export enum AgentType {
   DEVELOPER = 'DEVELOPER',
@@ -31,6 +44,10 @@ export interface Agent {
   description: string;
   status: AgentStatus;
   tokenStatus: TokenStatus;
+  /** V5聚合列表：Token状态字段（GET /agents DTO已返回） */
+  tokenKeyId?: string | null;
+  apiTokenExpiresAt?: string | null;
+  lastApiAccessAt?: string | null;
   currentTasks: number;
   maxTasks: number;
   lastActiveAt: string;
@@ -136,11 +153,11 @@ export interface ExtendedAgent extends Agent {
 
 // ---------- V5 ADR-002 Token（SHA-256存储，明文仅一次性下发，列表零明文/零哈希） ----------
 
-/** 创建/再生成Token的一次性响应——唯一一次能看到明文的机会 */
+/** 创建/再生成Token的一次性响应——唯一一次能看到明文的机会（live swagger：token/keyId/expiresAt） */
 export interface AgentTokenIssued {
-  apiToken: string;
-  expiresAt?: string;
-  note?: string;
+  token: string;
+  keyId: string;
+  expiresAt: string | null;
 }
 
 /** Agent×Token聚合（designer v1.1：单Token轮换，撤销后回NONE占位可重新生成） */

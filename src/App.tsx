@@ -6,7 +6,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import LoginPage from '@/pages/LoginPage';
 import Dashboard from '@/pages/Dashboard';
-import TokenManagementPage from '@/pages/TokenManagementPage';
+import TokenManagementPage from '@/pages/TokenManagement';
 import TaskListPage from '@/pages/TaskListPage';
 import TaskDetailPage from '@/pages/TaskDetailPage';
 import TaskTemplates from '@/pages/TaskTemplates';

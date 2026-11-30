@@ -7,8 +7,7 @@ import {
   SettingOutlined,
   UserOutlined,
   LogoutOutlined,
-  SearchOutlined,
-} from '@ant-design/icons';
+  SearchOutlined, KeyOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import GlobalSearchBox from '@/components/GlobalSearchBox';
@@ -42,6 +41,11 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       key: '/agents',
       icon: <TeamOutlined />,
       label: '团队成员',
+    },
+    {
+      key: '/tokens',
+      icon: <KeyOutlined />,
+      label: 'Token管理',
     },
     {
       key: '/settings',
