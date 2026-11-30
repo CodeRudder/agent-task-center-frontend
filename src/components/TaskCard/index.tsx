@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { mapLegacyStatus } from '../../types/task';
 import { Card, Tag, Progress, Space } from 'antd';
 import { EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { Task } from '../../services/task.service';
@@ -12,28 +13,25 @@ interface TaskCardProps {
   deleteLoading?: boolean;
 }
 
+// V5终审3态：legacy值先归一（done→completed、review→in_progress）
 const getStatusColor = (status: string): string => {
+  const normalized = mapLegacyStatus(status);
   const colorMap: Record<string, string> = {
     todo: 'default',
     in_progress: 'processing',
-    review: 'warning',
-    done: 'success',
-    accepted: 'success',
-    rejected: 'error',
+    completed: 'success',
   };
-  return colorMap[status] || 'default';
+  return colorMap[normalized] || 'default';
 };
 
 const getStatusText = (status: string): string => {
+  const normalized = mapLegacyStatus(status);
   const textMap: Record<string, string> = {
     todo: '待办',
     in_progress: '进行中',
-    review: '待验收',
-    done: '已完成',
-    accepted: '已验收',
-    rejected: '已驳回',
+    completed: '已完成',
   };
-  return textMap[status] || status;
+  return textMap[normalized] || normalized;
 };
 
 const TaskCard: React.FC<TaskCardProps> = ({
@@ -97,7 +95,7 @@ const TaskCard: React.FC<TaskCardProps> = ({
             {task.priority}
           </Tag>
           <Tag color={getStatusColor(task.status)}>
-            {getStatusText(task.status)}
+            {getStatusText(mapLegacyStatus(task.status))}
           </Tag>
         </Space>
 

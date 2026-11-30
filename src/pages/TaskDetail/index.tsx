@@ -22,34 +22,32 @@ import {
   ArrowLeftOutlined,
 } from '@ant-design/icons';
 import { taskService, Task } from '../../services/task.service';
+import { mapLegacyStatus } from '../../types/task';
 import { useTaskStore } from '../../stores/task.store';
 import { formatDate, getPriorityColor } from '../../utils/storage';
 import CommentList from '../../components/Comment/CommentList';
 
 const { TextArea } = Input;
 
+// V5终审3态：legacy值先归一
 const getStatusColor = (status: string): string => {
+  const normalized = mapLegacyStatus(status);
   const colorMap: Record<string, string> = {
     todo: 'default',
     in_progress: 'processing',
-    review: 'warning',
-    done: 'success',
-    accepted: 'success',
-    rejected: 'error',
+    completed: 'success',
   };
-  return colorMap[status] || 'default';
+  return colorMap[normalized] || 'default';
 };
 
 const getStatusText = (status: string): string => {
+  const normalized = mapLegacyStatus(status);
   const textMap: Record<string, string> = {
     todo: '待办',
     in_progress: '进行中',
-    review: '待验收',
-    done: '已完成',
-    accepted: '已验收',
-    rejected: '已驳回',
+    completed: '已完成',
   };
-  return textMap[status] || status;
+  return textMap[normalized] || normalized;
 };
 
 const TaskDetail: React.FC = () => {
@@ -76,32 +74,6 @@ const TaskDetail: React.FC = () => {
       navigate('/tasks');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleAccept = async () => {
-    if (!task) return;
-    
-    try {
-      const updatedTask = await taskService.acceptTask(task.id, comment);
-      updateTask(task.id, updatedTask);
-      message.success('验收成功');
-      navigate('/tasks');
-    } catch (error) {
-      message.error('验收失败');
-    }
-  };
-
-  const handleReject = async () => {
-    if (!task) return;
-    
-    try {
-      const updatedTask = await taskService.rejectTask(task.id, comment);
-      updateTask(task.id, updatedTask);
-      message.success('已驳回');
-      navigate('/tasks');
-    } catch (error) {
-      message.error('驳回失败');
     }
   };
 
@@ -164,7 +136,7 @@ const TaskDetail: React.FC = () => {
         <Descriptions bordered column={2}>
           <Descriptions.Item label="任务状态">
             <Tag color={getStatusColor(task.status)}>
-              {getStatusText(task.status)}
+              {getStatusText(mapLegacyStatus(task.status))}
             </Tag>
           </Descriptions.Item>
           <Descriptions.Item label="优先级">
@@ -210,41 +182,7 @@ const TaskDetail: React.FC = () => {
 
         <CommentList taskId={String(task.id)} />
 
-        {task.status === 'done' && (
-          <div>
-            <h3>任务验收</h3>
-            <p style={{ color: '#666', marginBottom: 16 }}>
-              任务已完成，请进行验收
-            </p>
-            <Form.Item>
-              <TextArea
-                rows={4}
-                placeholder="输入验收意见或驳回原因..."
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-              />
-            </Form.Item>
-            <Space>
-              <Button
-                type="primary"
-                icon={<CheckOutlined />}
-                onClick={handleAccept}
-              >
-                验收通过
-              </Button>
-              <Button
-                danger
-                icon={<CloseOutlined />}
-                onClick={handleReject}
-                disabled={!comment}
-              >
-                驳回
-              </Button>
-            </Space>
-          </div>
-        )}
-
-        {task.status === 'accepted' && task.metadata?.acceptComment && (
+        {task.metadata?.acceptComment && (
           <div>
             <h3>验收记录</h3>
             <Card style={{ backgroundColor: '#f6ffed', borderColor: '#52c41a' }}>
@@ -261,7 +199,7 @@ const TaskDetail: React.FC = () => {
           </div>
         )}
 
-        {task.status === 'rejected' && task.metadata?.rejectReason && (
+        {task.metadata?.rejectReason && (
           <div>
             <h3>驳回记录</h3>
             <Card style={{ backgroundColor: '#fff2f0', borderColor: '#ff4d4f' }}>

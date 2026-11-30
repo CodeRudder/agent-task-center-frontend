@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import TaskCard from '../../components/TaskCard';
 import { useTaskStore } from '../../stores/task.store';
 import { taskService, Task, CreateTaskDTO, UpdateTaskDTO } from '../../services/task.service';
+import { mapLegacyStatus } from '../../types/task';
 
 const { TextArea } = Input;
 const { Option } = Select;
@@ -102,17 +103,15 @@ const TaskList: React.FC = () => {
     }
   };
 
+  // V5终审3态看板（todo/in_progress/completed）；legacy值（review/done等）经mapLegacyStatus归一
   const columns = [
     { status: 'todo', title: '待办' },
     { status: 'in_progress', title: '进行中' },
-    { status: 'review', title: '待验收' },
-    { status: 'done', title: '已完成' },
-    { status: 'accepted', title: '已验收' },
-    { status: 'rejected', title: '已驳回' },
+    { status: 'completed', title: '已完成' },
   ];
 
   const getTasksByStatus = (status: string) => {
-    return tasks.filter((task) => task.status === status);
+    return tasks.filter((task) => mapLegacyStatus(task.status) === status);
   };
 
   return (
