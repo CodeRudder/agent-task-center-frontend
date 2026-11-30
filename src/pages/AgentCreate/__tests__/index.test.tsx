@@ -104,20 +104,16 @@ describe('AgentCreate - Field Validation', () => {
 describe('AgentCreate - Submission', () => {
   it('should_call_createAgent_and_show_token_modal_on_success', async () => {
     mockCreateAgent.mockResolvedValueOnce({
-      success: true,
-      data: {
-        id: '1',
-        name: '测试Agent',
-        type: 'developer',
-        status: 'offline',
-        capabilities: [],
-        maxConcurrentTasks: 3,
-        currentTaskCount: 0,
-        lastHeartbeatAt: '2026-03-06T00:00:00Z',
-        createdAt: '2026-03-06T00:00:00Z',
-        apiToken: 'agt-token-abc123',
-      },
-      timestamp: '2026-03-06T00:00:00Z',
+      id: 1,
+      name: '测试Agent',
+      type: 'developer',
+      status: 'offline',
+      capabilities: [],
+      maxConcurrentTasks: 3,
+      currentTaskCount: 0,
+      lastHeartbeatAt: '2026-03-06T00:00:00Z',
+      createdAt: '2026-03-06T00:00:00Z',
+      apiToken: 'agt-token-abc123',
     });
 
     renderPage();
@@ -142,19 +138,15 @@ describe('AgentCreate - Submission', () => {
 
   it('should_warn_when_created_without_token', async () => {
     mockCreateAgent.mockResolvedValueOnce({
-      success: true,
-      data: {
-        id: '2',
-        name: '测试Agent',
-        type: 'developer',
-        status: 'offline',
-        capabilities: [],
-        maxConcurrentTasks: 3,
-        currentTaskCount: 0,
-        lastHeartbeatAt: '2026-03-06T00:00:00Z',
-        createdAt: '2026-03-06T00:00:00Z',
-      },
-      timestamp: '2026-03-06T00:00:00Z',
+      id: 2,
+      name: '测试Agent',
+      type: 'developer',
+      status: 'offline',
+      capabilities: [],
+      maxConcurrentTasks: 3,
+      currentTaskCount: 0,
+      lastHeartbeatAt: '2026-03-06T00:00:00Z',
+      createdAt: '2026-03-06T00:00:00Z',
     });
 
     renderPage();
@@ -184,20 +176,16 @@ describe('AgentCreate - Submission', () => {
 describe('AgentCreate - Token Modal Security', () => {
   it('should_clear_plaintext_token_when_modal_closed', async () => {
     mockCreateAgent.mockResolvedValueOnce({
-      success: true,
-      data: {
-        id: '3',
-        name: '测试Agent',
-        type: 'developer',
-        status: 'offline',
-        capabilities: [],
-        maxConcurrentTasks: 3,
-        currentTaskCount: 0,
-        lastHeartbeatAt: '2026-03-06T00:00:00Z',
-        createdAt: '2026-03-06T00:00:00Z',
-        apiToken: 'agt-secret-token-xyz',
-      },
-      timestamp: '2026-03-06T00:00:00Z',
+      id: 3,
+      name: '测试Agent',
+      type: 'developer',
+      status: 'offline',
+      capabilities: [],
+      maxConcurrentTasks: 3,
+      currentTaskCount: 0,
+      lastHeartbeatAt: '2026-03-06T00:00:00Z',
+      createdAt: '2026-03-06T00:00:00Z',
+      apiToken: 'agt-secret-token-xyz',
     });
 
     renderPage();

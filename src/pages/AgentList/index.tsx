@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Table,
   Tag,
@@ -25,17 +25,13 @@ const AgentList: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
   const [typeFilter, setTypeFilter] = useState<string | undefined>();
 
-  useEffect(() => {
-    loadAgents();
-  }, [statusFilter, typeFilter]);
-
-  const loadAgents = async () => {
+  const loadAgents = useCallback(async () => {
     setLoading(true);
     try {
-      const params: any = {};
+      const params: { status?: string; type?: string } = {};
       if (statusFilter) params.status = statusFilter;
       if (typeFilter) params.type = typeFilter;
-      
+
       const data = await agentService.getAgents(params);
       setAgents(data);
     } catch (error) {
@@ -43,7 +39,11 @@ const AgentList: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter, typeFilter]);
+
+  useEffect(() => {
+    loadAgents();
+  }, [loadAgents]);
 
   const getStatusColor = (status: string) => {
     const colorMap: Record<string, string> = {
@@ -101,7 +101,7 @@ const AgentList: React.FC = () => {
     {
       title: '负载',
       key: 'load',
-      render: (_: any, agent: Agent) => {
+      render: (_: unknown, agent: Agent) => {
         const percentage = getLoadPercentage(agent.currentTaskCount, agent.maxConcurrentTasks);
         return (
           <Progress

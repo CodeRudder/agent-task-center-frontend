@@ -17,7 +17,6 @@ import {
 import {
   ArrowLeftOutlined,
   ReloadOutlined,
-  StopOutlined,
   CopyOutlined,
   CheckOutlined,
   EditOutlined,
@@ -88,8 +87,8 @@ const AgentDetail: React.FC = () => {
     try {
       setRegenerating(true);
       const result = await agentService.regenerateToken(agentId);
-      if (result.success && result.data.apiToken) {
-        setNewToken(result.data.apiToken);
+      if (result?.apiToken) {
+        setNewToken(result.apiToken);
         setTokenModalVisible(true);
         message.success('Token重新生成成功');
         // 刷新Agent数据
@@ -102,24 +101,6 @@ const AgentDetail: React.FC = () => {
       console.error('重新生成Token失败:', error);
     } finally {
       setRegenerating(false);
-    }
-  };
-
-  const handleRevokeToken = async () => {
-    if (!agentId) return;
-    
-    try {
-      const result = await agentService.revokeToken(agentId);
-      if (result.success) {
-        message.success('Token已撤销');
-        // 刷新Agent数据
-        await loadAgent();
-      } else {
-        message.error('Token撤销失败');
-      }
-    } catch (error) {
-      message.error('Token撤销失败');
-      console.error('撤销Token失败:', error);
     }
   };
 
@@ -279,17 +260,6 @@ const AgentDetail: React.FC = () => {
                     >
                       重新生成Token
                     </Button>
-                    <Popconfirm
-                      title="确定要撤销Token吗？"
-                      description="撤销后Agent将无法访问API，需要重新生成Token。"
-                      onConfirm={handleRevokeToken}
-                      okText="确定"
-                      cancelText="取消"
-                    >
-                      <Button danger icon={<StopOutlined />}>
-                        撤销Token
-                      </Button>
-                    </Popconfirm>
                   </Space>
                 </>
               ) : (

@@ -25,7 +25,6 @@ vi.mock('../../../services/agent.service', () => ({
     createAgent: vi.fn(),
     deleteAgent: vi.fn(),
     regenerateToken: vi.fn(),
-    revokeToken: vi.fn(),
   },
 }));
 
@@ -45,7 +44,7 @@ vi.mock('antd', async (importOriginal) => {
 import { message } from 'antd';
 
 const buildAgent = (overrides: Partial<Agent> = {}): Agent => ({
-  id: '1',
+  id: 1,
   name: 'dev2',
   type: 'developer',
   status: 'online',
@@ -98,8 +97,8 @@ describe('AgentDetail - Loading', () => {
 describe('AgentDetail - Token Regeneration', () => {
   it('should_show_one_time_modal_with_new_token_after_regenerate', async () => {
     mockAgentService.regenerateToken.mockResolvedValueOnce({
-      success: true,
-      data: { apiToken: 'agt-brand-new-token' },
+      apiToken: 'agt-brand-new-token',
+      expiresAt: '2026-04-06T00:00:00Z',
     });
 
     renderPage();
@@ -118,8 +117,8 @@ describe('AgentDetail - Token Regeneration', () => {
 
   it('should_clear_plaintext_token_when_modal_closed', async () => {
     mockAgentService.regenerateToken.mockResolvedValueOnce({
-      success: true,
-      data: { apiToken: 'agt-temp-token' },
+      apiToken: 'agt-temp-token',
+      expiresAt: '2026-04-06T00:00:00Z',
     });
 
     renderPage();
@@ -153,25 +152,6 @@ describe('AgentDetail - Token Regeneration', () => {
 
     await waitFor(() => {
       expect(message.error).toHaveBeenCalledWith('Token重新生成失败');
-    });
-  });
-});
-
-describe('AgentDetail - Token Revocation', () => {
-  it('should_revoke_token_and_reload_after_confirm', async () => {
-    mockAgentService.revokeToken.mockResolvedValueOnce({ success: true });
-
-    renderPage();
-    await screen.findByText('dev2');
-
-    // Popconfirm确认
-    fireEvent.click(screen.getByRole('button', { name: /撤销Token/ }));
-    const confirmBtn = await screen.findByRole('button', { name: /确\s*定|OK/ });
-    fireEvent.click(confirmBtn);
-
-    await waitFor(() => {
-      expect(mockAgentService.revokeToken).toHaveBeenCalledWith(1);
-      expect(message.success).toHaveBeenCalledWith('Token已撤销');
     });
   });
 });

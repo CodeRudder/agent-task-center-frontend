@@ -15,7 +15,10 @@ describe('authService', () => {
         accessToken: 'test-token',
         user: { id: 1, email: 'test@example.com', name: 'Test', role: 'admin' },
       }
-      vi.mocked(api.post).mockResolvedValue({ data: mockResponse })
+      // V5后端统一信封格式 {success, data}，service层解包data
+      vi.mocked(api.post).mockResolvedValue({
+        data: { success: true, data: mockResponse },
+      })
 
       const result = await authService.login({
         email: 'test@example.com',

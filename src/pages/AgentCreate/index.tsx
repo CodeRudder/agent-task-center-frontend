@@ -44,8 +44,8 @@ const AgentCreate: React.FC = () => {
         maxConcurrentTasks: values.maxConcurrentTasks,
       });
 
-      if (result.success && result.data.apiToken) {
-        setToken(result.data.apiToken);
+      if (result?.apiToken) {
+        setToken(result.apiToken);
         setTokenModalVisible(true);
         message.success('Agent创建成功');
         form.resetFields();
