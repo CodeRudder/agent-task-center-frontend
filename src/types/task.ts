@@ -196,3 +196,38 @@ export interface SetDependenciesRequest {
   dependsOnTaskIds: string[];
   dependencyType?: 'FS' | 'SS';
 }
+
+
+// ---------- V5终裁状态机（16:05 PM终审：4态 todo/in_progress/completed/blocked） ----------
+
+/** 目标4态（权威PRD；blocked端点由Dev1第二交付落地，Sprint 1验收不含blocked流转） */
+export type FinalTaskStatus = 'todo' | 'in_progress' | 'completed' | 'blocked';
+
+/**
+ * 过渡期状态归一：live后端当前枚举含历史值 review/done（swagger实际契约）。
+ * done→completed、review→in_progress、其余归一到4态。Dev1完成状态机改造后删除。
+ */
+export const mapLegacyStatus = (status: string): FinalTaskStatus => {
+  switch (status) {
+    case 'done':
+      return 'completed';
+    case 'review':
+      return 'in_progress';
+    case 'blocked':
+      return 'blocked';
+    case 'completed':
+      return 'completed';
+    case 'in_progress':
+      return 'in_progress';
+    default:
+      return 'todo';
+  }
+};
+
+/** 任务验收：管理者动作，独立于状态机（PM批准映射：accepted/rejected移出status枚举） */
+export interface TaskAcceptance {
+  status: 'pending' | 'accepted' | 'rejected';
+  note?: string;
+  acceptedAt?: string;
+  rejectedAt?: string;
+}

@@ -2,8 +2,12 @@
  * Axios API 客户端配置
  */
 import axios, { AxiosError, InternalAxiosRequestConfig, AxiosResponse } from 'axios';
+import { unwrapEnvelope } from '@/types/api';
 
-const API_BASE_URL = (import.meta as any).env.VITE_API_BASE_URL || '/api/v1';
+const API_BASE_URL = (import.meta as unknown as { env: Record<string, string | boolean> }).env.VITE_API_BASE_URL as string || '/api/v1';
+
+// 🔍调试日志仅DEV环境启用（生产/TEST构建零开销）
+const DEBUG_API = (import.meta as unknown as { env: Record<string, string | boolean> }).env.DEV === true;
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -23,36 +27,11 @@ apiClient.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
     
-    // 🔍 调试日志（在设置 Authorization 头之后）
-    console.log('🔍 ========== API Request Debug ==========');
-    console.log('🔍 Request URL:', config.url);
-    console.log('🔍 Request Method:', config.method);
-    console.log('🔍 Request Headers:', config.headers);
-    console.log('🔍 Authorization Header:', config.headers?.Authorization);
-    console.log('🔍 Token from localStorage:', token ? `${token.substring(0, 50)}...` : 'NO TOKEN');
-    console.log('🔍 =====================================');
-    
-    // 💾 将调试日志保存到 localStorage（供 QA 读取）
-    try {
-      const debugLog = {
-        timestamp: new Date().toISOString(),
-        url: config.url,
-        method: config.method,
-        hasAuthHeader: !!config.headers?.Authorization,
-        authHeaderValue: config.headers?.Authorization || 'NO AUTH HEADER',
-        hasToken: !!token,
-        tokenPreview: token ? `${token.substring(0, 50)}...` : 'NO TOKEN'
-      };
-      
-      // 保存最近10条日志
-      const logs = JSON.parse(localStorage.getItem('__API_DEBUG_LOGS__') || '[]');
-      logs.push(debugLog);
-      if (logs.length > 10) logs.shift();
-      localStorage.setItem('__API_DEBUG_LOGS__', JSON.stringify(logs));
-    } catch (e) {
-      console.error('Failed to save debug log to localStorage:', e);
+    if (DEBUG_API) {
+      console.log('🔍 [API]', config.method?.toUpperCase(), config.url,
+        '| auth:', config.headers?.Authorization ? 'yes' : 'no');
     }
-    
+
     return config;
   },
   (error) => {
@@ -66,17 +45,30 @@ apiClient.interceptors.response.use(
     return response;
   },
   async (error: AxiosError) => {
-    // 🔍 详细错误日志
-    console.error('🔍 ========== API Response Error ==========');
-    console.error('🔍 Request URL:', error.config?.url);
-    console.error('🔍 Request Method:', error.config?.method);
-    console.error('🔍 Error Status:', error.response?.status);
-    console.error('🔍 Error Status Text:', error.response?.statusText);
-    console.error('🔍 Error Data:', error.response?.data);
-    console.error('🔍 Error Message:', error.message);
-    console.error('🔍 =====================================');
+    if (DEBUG_API) {
+      console.error('🔍 [API ERR]', error.config?.method?.toUpperCase(), error.config?.url,
+        '|', error.response?.status, error.message);
+    }
 
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const originalRequest = error.config as InternalAxiosRequestConfig & {
+      _retry?: boolean;
+      _rateLimitRetry?: boolean;
+    };
+
+    // 429限流：读Retry-After退避后重试一次（架构文档§4；上限30s防挂死）
+    if (
+      error.response?.status === 429 &&
+      !originalRequest._rateLimitRetry
+    ) {
+      originalRequest._rateLimitRetry = true;
+      const retryAfterRaw = error.response.headers?.['retry-after'];
+      const retryAfterSeconds = retryAfterRaw ? parseFloat(String(retryAfterRaw)) : NaN;
+      const waitMs = Number.isFinite(retryAfterSeconds)
+        ? Math.min(Math.max(retryAfterSeconds * 1000, 500), 30_000)
+        : 2000;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      return apiClient(originalRequest);
+    }
 
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
@@ -88,7 +80,9 @@ apiClient.interceptors.response.use(
             refreshToken,
           });
 
-          const { accessToken } = response.data;
+          // 兼容V5信封 {success, data:{accessToken}} 与旧裸 {accessToken}
+          const { accessToken } = unwrapEnvelope<{ accessToken?: string }>(response.data);
+          if (!accessToken) throw new Error('refresh响应缺少accessToken');
           localStorage.setItem('accessToken', accessToken);
 
           if (originalRequest.headers) {
@@ -112,7 +106,7 @@ apiClient.interceptors.response.use(
 /**
  * 带ETag缓存的GET请求
  */
-export const getWithETag = async <T = any>(
+export const getWithETag = async <T = unknown>(
   url: string,
   config?: InternalAxiosRequestConfig
 ): Promise<AxiosResponse<T>> => {
@@ -126,9 +120,9 @@ export const getWithETag = async <T = any>(
   // 添加If-None-Match头
   if (storedEtag) {
     if (!requestConfig.headers) {
-      requestConfig.headers = {} as any;
+      requestConfig.headers = {} as InternalAxiosRequestConfig['headers'];
     }
-    (requestConfig.headers as any)['If-None-Match'] = storedEtag;
+    (requestConfig.headers as Record<string, string>)['If-None-Match'] = storedEtag;
   }
 
   const response = await apiClient.get<T>(url, requestConfig);
