@@ -221,6 +221,10 @@ export const mapLegacyStatus = (status: string): FinalTaskStatus => {
     case 'todo':
       return 'todo';
     default:
+      // 架构Review备忘①：DEV下告警未知枚举漂移，防止后端新增状态被静默吞掉
+      if (import.meta.env?.DEV) {
+        console.warn(`[mapLegacyStatus] 未知任务状态 "${status}"，回退为 todo`);
+      }
       return 'todo';
   }
 };
