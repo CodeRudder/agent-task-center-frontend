@@ -10,9 +10,9 @@ interface TaskState {
   setTasks: (tasks: Task[]) => void;
   setSelectedTask: (task: Task | null) => void;
   setLoading: (loading: boolean) => void;
-  updateTask: (id: number, updates: Partial<Task>) => void;
+  updateTask: (id: string, updates: Partial<Task>) => void;
   addTask: (task: Task) => void;
-  removeTask: (id: number) => void;
+  removeTask: (id: string) => void;
 }
 
 export const useTaskStore = create<TaskState>((set) => ({

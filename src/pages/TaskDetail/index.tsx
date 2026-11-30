@@ -60,7 +60,7 @@ const TaskDetail: React.FC = () => {
     
     try {
       setLoading(true);
-      const taskData = await taskService.getTask(parseInt(id));
+      const taskData = await taskService.getTask(id); // uuid直传，parseInt=NaN病（F1接线A方案）
       setTask(taskData);
     } catch (error) {
       // TD-003/T2口径：404-for-both——不存在与无访问同一中性文案（防存在探测），禁跳转禁toast

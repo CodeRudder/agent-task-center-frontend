@@ -15,7 +15,7 @@ const TaskList: React.FC = () => {
   const [modalVisible, setModalVisible] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [loading, setLoading] = useState(false);
-  const [deleteLoading, setDeleteLoading] = useState<number | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState<string | null>(null);
   const [form] = Form.useForm();
 
   
@@ -59,7 +59,7 @@ const TaskList: React.FC = () => {
   };
 
   // 删除任务
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (id: string) => {
     try {
       setDeleteLoading(id);
       await taskService.deleteTask(id);

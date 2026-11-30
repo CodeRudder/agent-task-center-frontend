@@ -8,7 +8,7 @@ import LoginPage from '@/pages/LoginPage';
 import Dashboard from '@/pages/Dashboard';
 import TokenManagementPage from '@/pages/TokenManagement';
 import TaskListPage from '@/pages/TaskListPage';
-import TaskDetailPage from '@/pages/TaskDetailPage';
+import TaskDetailPage from '@/pages/TaskDetail';
 import TaskTemplates from '@/pages/TaskTemplates';
 import UserManagementPage from '@/pages/user/UserManagementPage';
 import AgentLoadSummary from '@/pages/AgentLoadSummary';

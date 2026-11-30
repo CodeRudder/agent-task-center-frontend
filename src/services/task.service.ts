@@ -1,7 +1,8 @@
 import api from './api';
+import { unwrapEnvelope } from '@/types/api';
 
 export interface Task {
-  id: number;
+  id: string;
   title: string;
   description: string;
   status: 'todo' | 'in_progress' | 'review' | 'done' | 'accepted' | 'rejected';
@@ -57,10 +58,11 @@ export const taskService = {
     return response.data;
   },
 
-  // 获取任务详情
-  getTask: async (id: number): Promise<Task> => {
+  // 获取任务详情——id为uuid直传（backend ParseUUIDPipe，parseInt=NaN病）；tasks域单层envelope
+  // 无手工双包（Architect 06:10抽验），漏解包则返回整信封（TD-005族）
+  getTask: async (id: string): Promise<Task> => {
     const response = await api.get(`/tasks/${id}`);
-    return response.data;
+    return unwrapEnvelope<Task>(response.data);
   },
 
   // 创建任务
@@ -70,36 +72,36 @@ export const taskService = {
   },
 
   // 更新任务
-  updateTask: async (id: number, data: UpdateTaskDTO): Promise<Task> => {
+  updateTask: async (id: string, data: UpdateTaskDTO): Promise<Task> => {
     const response = await api.patch(`/tasks/${id}`, data);
     return response.data;
   },
 
   // 更新任务状态
-  updateTaskStatus: async (id: number, status: string): Promise<Task> => {
+  updateTaskStatus: async (id: string, status: string): Promise<Task> => {
     const response = await api.patch(`/tasks/${id}/status`, { status });
     return response.data;
   },
 
   // 删除任务
-  deleteTask: async (id: number): Promise<void> => {
+  deleteTask: async (id: string): Promise<void> => {
     await api.delete(`/tasks/${id}`);
   },
 
   // 分配任务
-  assignTask: async (id: number, assignments: Array<{ agentId: number; role: string }>): Promise<Task> => {
+  assignTask: async (id: string, assignments: Array<{ agentId: number; role: string }>): Promise<Task> => {
     const response = await api.post(`/tasks/${id}/assignments`, { assignments });
     return response.data;
   },
 
   // 验收任务
-  acceptTask: async (id: number, comment?: string): Promise<Task> => {
+  acceptTask: async (id: string, comment?: string): Promise<Task> => {
     const response = await api.post(`/tasks/${id}/accept`, { comment });
     return response.data;
   },
 
   // 驳回任务
-  rejectTask: async (id: number, reason: string, requiredChanges?: string[]): Promise<Task> => {
+  rejectTask: async (id: string, reason: string, requiredChanges?: string[]): Promise<Task> => {
     const response = await api.post(`/tasks/${id}/reject`, { reason, requiredChanges });
     return response.data;
   },

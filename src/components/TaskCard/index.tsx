@@ -9,7 +9,7 @@ import DeleteConfirmationDialog from '../DeleteConfirmationDialog';
 interface TaskCardProps {
   task: Task;
   onEdit?: (task: Task) => void;
-  onDelete?: (id: number) => void;
+  onDelete?: (id: string) => void;
   deleteLoading?: boolean;
 }
 
