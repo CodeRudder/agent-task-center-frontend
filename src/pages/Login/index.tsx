@@ -1,16 +1,42 @@
 import React, { useState } from 'react';
-import { Form, Input, Button, Card, message, Checkbox } from 'antd';
+import { Form, Input, Button, Card, message, Checkbox, Alert } from 'antd';
 import { LockOutlined, MailOutlined } from '@ant-design/icons';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../stores/auth.store';
 import { authService, LoginDTO } from '../../services/auth.service';
+
+const MAX_FAILURES = 5;
+const LOCK_DURATION_SECONDS = 15 * 60;
 
 const Login: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // V5登录规格1.3：失败计数/423锁定倒计时/表单级错误Alert
+  const [failCount, setFailCount] = useState(0);
+  const [lockRemaining, setLockRemaining] = useState(0);
+  const [formError, setFormError] = useState<string | null>(null);
   const { login } = useAuthStore();
   const [form] = Form.useForm();
+
+  // 锁定倒计时（规格1.3）
+  const locked = lockRemaining > 0;
+  React.useEffect(() => {
+    if (!locked) return;
+    const timer = setInterval(() => {
+      setLockRemaining((sec) => {
+        if (sec <= 1) {
+          clearInterval(timer);
+          setFailCount(0);
+          setFormError(null);
+          return 0;
+        }
+        return sec - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [locked, lockRemaining]);
 
   // 从本地存储恢复邮箱
   React.useEffect(() => {
@@ -22,26 +48,41 @@ const Login: React.FC = () => {
   }, [form]);
 
   const onFinish = async (values: LoginDTO) => {
+    if (lockRemaining > 0) return; // 锁定期间禁止提交
+
+    const redirectPath = searchParams.get('redirect') || '/dashboard';
     setLoading(true);
+    setFormError(null);
     try {
       const response = await authService.login(values);
       const { accessToken, user } = response;
-      
+
       // 保存Token
       login(user, accessToken);
-      
+
       // 记住邮箱
       if (rememberMe) {
         localStorage.setItem('rememberedEmail', values.email);
       } else {
         localStorage.removeItem('rememberedEmail');
       }
-      
+
       message.success('登录成功！');
-      navigate('/dashboard');
-    } catch (error: any) {
-      const errorMsg = error.response?.data?.message || '登录失败，请重试';
-      message.error(errorMsg);
+      navigate(redirectPath);
+    } catch (error) {
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (status === 423) {
+        // 规格1.3：账号锁定→红色Alert+按钮禁用+倒计时
+        setFailCount(MAX_FAILURES);
+        setLockRemaining(LOCK_DURATION_SECONDS);
+        setFormError(`失败次数过多，账号已锁定，请${LOCK_DURATION_SECONDS / 60}分钟后重试`);
+      } else if (status === 401 || status === 400) {
+        const next = Math.min(failCount + 1, MAX_FAILURES);
+        setFailCount(next);
+        setFormError(`账号或密码错误（第${next}/${MAX_FAILURES}次）`);
+      } else {
+        setFormError('网络异常，请检查连接后重试');
+      }
     } finally {
       setLoading(false);
     }
@@ -70,6 +111,28 @@ const Login: React.FC = () => {
           <p style={{ color: '#999', fontSize: 14 }}>登录您的账户</p>
         </div>
 
+        {searchParams.get('expired') === '1' && (
+          <Alert
+            type="warning"
+            showIcon
+            message="会话已过期，请重新登录"
+            style={{ marginBottom: 16 }}
+          />
+        )}
+
+        {formError && (
+          <Alert
+            type={lockRemaining > 0 ? 'error' : 'warning'}
+            showIcon
+            message={
+              lockRemaining > 0
+                ? `失败次数过多，账号已锁定，请${Math.ceil(lockRemaining / 60)}分钟后重试`
+                : formError
+            }
+            style={{ marginBottom: 16 }}
+          />
+        )}
+
         <Form
           form={form}
           name="login"
@@ -77,6 +140,7 @@ const Login: React.FC = () => {
           autoComplete="off"
           size="large"
           layout="vertical"
+          disabled={lockRemaining > 0}
         >
           <Form.Item
             name="email"
@@ -126,9 +190,12 @@ const Login: React.FC = () => {
               htmlType="submit"
               loading={loading}
               block
+              disabled={lockRemaining > 0}
               style={{ height: 48, fontSize: 16 }}
             >
-              登录
+              {lockRemaining > 0
+                ? `已锁定（${Math.floor(lockRemaining / 60)}:${String(lockRemaining % 60).padStart(2, '0')}）`
+                : '登录'}
             </Button>
           </Form.Item>
 

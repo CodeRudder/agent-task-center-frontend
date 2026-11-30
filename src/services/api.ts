@@ -95,7 +95,10 @@ apiClient.interceptors.response.use(
       } catch (refreshError) {
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
-        window.location.href = '/login';
+        // V5登录规格1.4：会话过期登出→登录页提示条+回跳原路径
+        const currentPath = window.location.pathname;
+        const query = currentPath === '/login' ? '' : `?redirect=${encodeURIComponent(currentPath)}&expired=1`;
+        window.location.href = `/login${query}`;
         return Promise.reject(refreshError);
       }
     }

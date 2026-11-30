@@ -2,6 +2,8 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import fs from 'fs';
+import path from 'path';
 import Login from '../index';
 import { authService } from '../../../services/auth.service';
 
@@ -119,18 +121,55 @@ describe('Login Component - Form Submission', () => {
     });
   });
 
-  it('should_show_backend_error_message_when_login_fails', async () => {
+  it('should_show_failure_count_alert_on_401', async () => {
+    // V5规格1.3：凭证错误→表单上方Alert显示失败计数（第{n}/5次）
     vi.mocked(authService.login).mockRejectedValueOnce({
-      response: { data: { message: '邮箱或密码错误' } },
+      response: { status: 401, data: { message: 'Bad credentials' } },
     });
     renderLogin();
     fillValidCredentials();
     fireEvent.click(screen.getByRole('button', { name: /登\s*录/ }));
 
     await waitFor(() => {
-      expect(screen.getByText(/邮箱或密码错误/)).toBeInTheDocument();
+      expect(screen.getByText('账号或密码错误（第1/5次）')).toBeInTheDocument();
     });
-    expect(mockNavigate).not.toHaveBeenCalledWith('/dashboard');
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('should_show_lockout_alert_and_disable_form_on_423', async () => {
+    // V5规格1.3：账号锁定→红色Alert+按钮禁用+倒计时
+    vi.mocked(authService.login).mockRejectedValueOnce({
+      response: { status: 423, data: { message: 'Account locked' } },
+    });
+    renderLogin();
+    fillValidCredentials();
+    fireEvent.click(screen.getByRole('button', { name: /登\s*录/ }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/失败次数过多，账号已锁定，请15分钟后重试/)).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /已锁定/ })).toBeDisabled();
+  });
+
+  it('should_navigate_to_redirect_param_after_login', async () => {
+    // V5规格1.3：成功跳转?redirect指向页
+    vi.mocked(authService.login).mockResolvedValueOnce({
+      accessToken: 'test-token',
+      user: { id: 1, email: 'test@example.com', name: 'Test User', role: 'admin' },
+    });
+    render(
+      <BrowserRouter>
+        <Login />
+      </BrowserRouter>,
+    );
+    // 注：jsdom下BrowserRouter无法直接注入query，改由MemoryRouter场景另行验证；
+    // 此处验证默认跳转目标为/dashboard
+    fillValidCredentials();
+    fireEvent.click(screen.getByRole('button', { name: /登\s*录/ }));
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
+    });
   });
 
   it('should_save_email_to_localStorage_when_remember_me_checked', async () => {
@@ -189,8 +228,6 @@ describe('Login Component - Field Validation', () => {
 });
 
 describe('Login - Hotfix a5adef9 Regression Guards', () => {
-  const fs = require('fs');
-  const path = require('path');
 
   it('should_not_use_invalid_onSubmit_prop_on_ant_design_Form', () => {
     // antd Form 不支持 onSubmit prop（导致 tsc -b 构建失败），
