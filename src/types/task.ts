@@ -198,14 +198,15 @@ export interface SetDependenciesRequest {
 }
 
 
-// ---------- V5终裁状态机（16:05 PM终审：4态 todo/in_progress/completed/blocked） ----------
+// ---------- V5状态机终版（16:14 PM终审：3态 todo/in_progress/completed，永久关闭） ----------
+// blocked相关提议属新需求，走V5.2变更流程评估；本周期blocked零投入。
 
-/** 目标4态（权威PRD；blocked端点由Dev1第二交付落地，Sprint 1验收不含blocked流转） */
-export type FinalTaskStatus = 'todo' | 'in_progress' | 'completed' | 'blocked';
+/** 权威3态模型（权威PRD v5-agent-integration-prd.md，与live后端一致） */
+export type FinalTaskStatus = 'todo' | 'in_progress' | 'completed';
 
 /**
- * 过渡期状态归一：live后端当前枚举含历史值 review/done（swagger实际契约）。
- * done→completed、review→in_progress、其余归一到4态。Dev1完成状态机改造后删除。
+ * 过渡期状态归一：live后端枚举含历史值 review/done（swagger实际契约）。
+ * done→completed、review→in_progress。状态机收敛后此函数可整体删除。
  */
 export const mapLegacyStatus = (status: string): FinalTaskStatus => {
   switch (status) {
@@ -213,12 +214,12 @@ export const mapLegacyStatus = (status: string): FinalTaskStatus => {
       return 'completed';
     case 'review':
       return 'in_progress';
-    case 'blocked':
-      return 'blocked';
     case 'completed':
       return 'completed';
     case 'in_progress':
       return 'in_progress';
+    case 'todo':
+      return 'todo';
     default:
       return 'todo';
   }
