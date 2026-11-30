@@ -196,3 +196,43 @@ export interface SetDependenciesRequest {
   dependsOnTaskIds: string[];
   dependencyType?: 'FS' | 'SS';
 }
+
+
+// ---------- V5状态机终版（16:14 PM终审：3态 todo/in_progress/completed，永久关闭） ----------
+// blocked相关提议属新需求，走V5.2变更流程评估；本周期blocked零投入。
+
+/** 权威3态模型（权威PRD v5-agent-integration-prd.md，与live后端一致） */
+export type FinalTaskStatus = 'todo' | 'in_progress' | 'completed';
+
+/**
+ * 过渡期状态归一：live后端枚举含历史值 review/done（swagger实际契约）。
+ * done→completed、review→in_progress。状态机收敛后此函数可整体删除。
+ */
+export const mapLegacyStatus = (status: string): FinalTaskStatus => {
+  switch (status) {
+    case 'done':
+      return 'completed';
+    case 'review':
+      return 'in_progress';
+    case 'completed':
+      return 'completed';
+    case 'in_progress':
+      return 'in_progress';
+    case 'todo':
+      return 'todo';
+    default:
+      // 架构Review备忘①：DEV下告警未知枚举漂移，防止后端新增状态被静默吞掉
+      if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) {
+        console.warn(`[mapLegacyStatus] 未知任务状态 "${status}"，回退为 todo`);
+      }
+      return 'todo';
+  }
+};
+
+/** 任务验收：管理者动作，独立于状态机（PM批准映射：accepted/rejected移出status枚举） */
+export interface TaskAcceptance {
+  status: 'pending' | 'accepted' | 'rejected';
+  note?: string;
+  acceptedAt?: string;
+  rejectedAt?: string;
+}

@@ -132,3 +132,23 @@ export interface ExtendedAgent extends Agent {
   performanceScore: number;
   profileImage?: string;
 }
+
+
+// ---------- V5 ADR-002 Token（SHA-256存储，明文仅一次性下发，列表零明文/零哈希） ----------
+
+/** 创建/再生成Token的一次性响应——唯一一次能看到明文的机会 */
+export interface AgentTokenIssued {
+  apiToken: string;
+  expiresAt?: string;
+  note?: string;
+}
+
+/** Agent×Token聚合（designer v1.1：单Token轮换，撤销后回NONE占位可重新生成） */
+export interface AgentTokenState {
+  agentId: string;
+  status: TokenStatus;
+  tokenCreatedAt?: string;
+  tokenExpiresAt?: string;
+  lastUsedAt?: string;
+  note?: string;
+}
