@@ -11,6 +11,9 @@ export interface Agent {
   lastHeartbeatAt: string;
   createdAt: string;
   apiToken?: string;
+  // ADR-002 Token生命周期字段（后端Dev1落地后生效，前端已做undefined兜底）
+  tokenCreatedAt?: string;
+  tokenExpiresAt?: string;
 }
 
 export const agentService = {
@@ -33,6 +36,7 @@ export const agentService = {
   createAgent: async (data: {
     name: string;
     type: string;
+    description?: string;
     capabilities: string[];
     maxConcurrentTasks: number;
   }): Promise<Agent> => {
