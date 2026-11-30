@@ -11,6 +11,7 @@ import {
   message,
   Spin,
   Avatar,
+  Result,
 } from 'antd';
 import {
   EditOutlined,
@@ -52,6 +53,7 @@ const TaskDetail: React.FC = () => {
   const { removeTask } = useTaskStore();
   const [task, setTask] = useState<Task | null>(null);
   const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
 
   const loadTask = useCallback(async () => {
     if (!id) return;
@@ -61,8 +63,14 @@ const TaskDetail: React.FC = () => {
       const taskData = await taskService.getTask(parseInt(id));
       setTask(taskData);
     } catch (error) {
-      message.error('加载任务失败');
-      navigate('/tasks');
+      // TD-003/T2口径：404-for-both——不存在与无访问同一中性文案（防存在探测），禁跳转禁toast
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (status === 404) {
+        setNotFound(true);
+      } else {
+        message.error('加载任务失败');
+        navigate('/tasks');
+      }
     } finally {
       setLoading(false);
     }
@@ -93,8 +101,19 @@ const TaskDetail: React.FC = () => {
     );
   }
 
-  if (!task) {
-    return <div>任务不存在</div>;
+  if (notFound || !task) {
+    return (
+      <Result
+        status="404"
+        title="任务不存在或您无权访问"
+        subTitle="请确认任务信息，或返回任务列表查看其他任务"
+        extra={
+          <Button type="primary" onClick={() => navigate('/tasks')}>
+            返回任务列表
+          </Button>
+        }
+      />
+    );
   }
 
   return (
