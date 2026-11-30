@@ -2,7 +2,7 @@
  * V5.6 Tab2角色 / Tab3权限 / Tab4角色权限映射（只读，规格§3-§5）
  */
 import React, { useMemo, useState } from 'react';
-import { Alert, Button, Input, Modal, Select, Space, Table, Tag } from 'antd';
+import { Alert, Button, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Role, Permission } from '@/types/user';
 
@@ -40,7 +40,15 @@ export const RoleTable: React.FC<{ roles: Role[]; permissions: Permission[]; loa
       },
     },
     { title: '描述', dataIndex: 'description', render: (v?: string) => v || '—' },
-    { title: '权限数', key: 'permCount', render: (_, r) => permCountOf(r) },
+    {
+      title: (
+        <Tooltip title="后端roles端点暂无权限关联，此数为前端启发式聚合（名称匹配），非权威数据">
+          权限数*
+        </Tooltip>
+      ),
+      key: 'permCount',
+      render: (_, r) => permCountOf(r) || '—',
+    },
     {
       title: '操作',
       key: 'actions',
@@ -63,6 +71,9 @@ export const RoleTable: React.FC<{ roles: Role[]; permissions: Permission[]; loa
         onCancel={() => setViewing(null)}
       >
         <div>
+          <Typography.Text type="warning" style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>
+            非权威数据：角色-权限映射端点未上线，以下为前端名称启发式聚合
+          </Typography.Text>
           {permissions.map((p) => (
             <Tag key={p.id}>{String(p.name ?? p.id)}</Tag>
           ))}
@@ -187,7 +198,7 @@ export const RolePermissionMatrix: React.FC<{
               <div>
                 {tags.length > 0
                   ? tags.map((p) => <Tag key={p.id}>{String(p.name)}</Tag>)
-                  : '暂无权限关联（等后端映射端点）'}
+                  : '暂无权限关联（后端映射端点未上线，以下为名称启发式匹配）'}
               </div>
             );
           },
