@@ -3,7 +3,8 @@
  */
 import axios, { AxiosError, InternalAxiosRequestConfig, AxiosResponse } from 'axios';
 
-const API_BASE_URL = (import.meta as any).env.VITE_API_BASE_URL || '/api/v1';
+// env变量统一为VITE_API_URL；baseURL只走相对路径/api/v1（P0环境隔离，禁止host硬编码/localhost兜底）
+const API_BASE_URL = (import.meta as any).env.VITE_API_URL || '/api/v1';
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,

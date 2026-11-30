@@ -4,7 +4,7 @@
  */
 import axios, { InternalAxiosRequestConfig, AxiosResponse } from 'axios';
 
-const API_BASE_URL = (import.meta as any).env.VITE_API_BASE_URL || '/api';
+const API_BASE_URL = (import.meta as any).env.VITE_API_URL || '/api/v1';
 
 const agentApiClient = axios.create({
   baseURL: API_BASE_URL,
