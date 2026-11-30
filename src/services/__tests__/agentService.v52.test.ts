@@ -256,3 +256,20 @@ describe('AgentService V5.2 P0', () => {
     });
   });
 });
+
+// ============ getTokenAgents参数契约（Designer观察项修复：limit→pageSize逐字对齐QueryAgentDto） ============
+import { agentService } from '../agent.service';
+import api from '../api';
+
+describe('agentService.getTokenAgents - fetch-all参数契约', () => {
+  it('should_send_pageSize_param_matching_backend_QueryAgentDto', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: { data: { items: [], total: 0, page: 1, pageSize: 100 } },
+    });
+    await agentService.getTokenAgents({ page: 1, pageSize: 100 });
+    expect(getSpy).toHaveBeenCalledWith('/agents', {
+      params: { page: 1, pageSize: 100 },
+    });
+    getSpy.mockRestore();
+  });
+});

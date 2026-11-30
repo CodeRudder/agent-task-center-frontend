@@ -81,11 +81,12 @@ export const agentService = {
     return unwrapEnvelope<AgentTokenIssued>(response.data);
   },
   // V5聚合列表：分页版（Token管理页数据源，含tokenKeyId/expiresAt/lastApiAccessAt）
+  // 参数名逐字对齐后端QueryAgentDto（page/pageSize≤100）；limit是旧错名，被后端白名单静默忽略
   getTokenAgents: async (params?: {
     page?: number;
-    limit?: number;
+    pageSize?: number;
     search?: string;
-  }): Promise<{ items: Agent[]; total: number; page: number; limit: number }> => {
+  }): Promise<{ items: Agent[]; total: number; page: number; pageSize: number }> => {
     const response = await api.get('/agents', { params });
     return response.data.data;
   },

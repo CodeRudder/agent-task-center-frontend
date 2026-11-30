@@ -61,12 +61,23 @@ const TokenManagementPage: React.FC = () => {
   const [revokeTarget, setRevokeTarget] = useState<Agent | null>(null);
   const [revoking, setRevoking] = useState(false);
 
+  // fetch-all：pageSize=100逐页拉全量，保住"状态筛选跨全量Agent"语义
+  // （Token状态是前端派生字段，后端无对应筛参；仅server分页会让筛选困在单页内）
   const loadAgents = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const data = await agentService.getTokenAgents({ page: 1, limit: PAGE_SIZE });
-      setAgents(data.items);
+      const pageSize = 100;
+      const first = await agentService.getTokenAgents({ page: 1, pageSize });
+      const collected = [...first.items];
+      const totalPages = Math.min(Math.ceil(first.total / pageSize), 50); // 硬顶50页防护
+      for (let p = 2; p <= totalPages; p += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        const next = await agentService.getTokenAgents({ page: p, pageSize });
+        collected.push(...next.items);
+        if (next.items.length === 0) break;
+      }
+      setAgents(collected);
     } catch (error) {
       const status = (error as { response?: { status?: number } }).response?.status;
       setLoadError(status === 403 ? '仅管理员可访问' : '加载失败，请稍后重试');
@@ -256,7 +267,11 @@ const TokenManagementPage: React.FC = () => {
         columns={columns}
         dataSource={rows}
         loading={loading}
-        pagination={{ pageSize: PAGE_SIZE, showSizeChanger: false }}
+        pagination={{
+          pageSize: PAGE_SIZE,
+          showSizeChanger: false,
+          showTotal: (t) => `共 ${t} 个Agent`,
+        }}
         locale={{
           emptyText: agents.length === 0 ? '先创建Agent才能生成Token' : '当前筛选下无结果',
         }}
