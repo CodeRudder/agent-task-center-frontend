@@ -263,8 +263,15 @@ import api from '../api';
 
 describe('agentService.getTokenAgents - fetch-all参数契约', () => {
   it('should_send_limit_param_matching_backend_QueryAgentDto', async () => {
+    // 真HTTP包深：envelope(全局)内嵌agents手工内包装——载荷在data.data.data（#13第四形态）
     const getSpy = vi.spyOn(api, 'get').mockResolvedValueOnce({
-      data: { data: { items: [], total: 0, page: 1, limit: 100 } },
+      data: {
+        success: true,
+        statusCode: 200,
+        message: 'Success',
+        data: { success: true, data: { items: [], total: 0, page: 1, limit: 100 }, timestamp: '2026-12-01T00:00:00Z' },
+        timestamp: '2026-12-01T00:00:00Z',
+      },
     });
     await agentService.getTokenAgents({ page: 1, limit: 100 });
     // toHaveBeenCalledWith为全形匹配：params多出pageSize任意键即失败（天然防回归）

@@ -1,4 +1,5 @@
 import api from './api';
+import { unwrapEnvelope } from '@/types/api';
 
 export interface Comment {
   id: string;
@@ -73,7 +74,11 @@ export const commentService = {
     const response = await api.get(`/comments/task/${taskId}`, {
       params: { page, pageSize: limit },
     });
-    const raw = response.data ?? {};
+    // 全局envelope单层（comments controller无手工内包装）——漏解包则raw.comments恒undefined
+    const raw =
+      unwrapEnvelope<{ comments?: Record<string, unknown>[]; total?: number; page?: number; pageSize?: number }>(
+        response.data,
+      ) ?? {};
     return {
       comments: (raw.comments ?? []).map(mapComment),
       total: raw.total ?? 0,
@@ -85,13 +90,13 @@ export const commentService = {
   // 创建评论（V5.7：POST /comments，taskId入body）
   createComment: async (taskId: string, data: CreateCommentDTO): Promise<Comment> => {
     const response = await api.post('/comments', { taskId, ...data });
-    return mapComment(response.data);
+    return mapComment(unwrapEnvelope(response.data));
   },
 
   // 更新评论
   updateComment: async (commentId: string, data: UpdateCommentDTO): Promise<Comment> => {
     const response = await api.put(`/comments/${commentId}`, data);
-    return mapComment(response.data);
+    return mapComment(unwrapEnvelope(response.data));
   },
 
   // 删除评论

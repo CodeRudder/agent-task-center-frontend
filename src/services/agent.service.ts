@@ -90,6 +90,10 @@ export const agentService = {
     search?: string;
   }): Promise<{ items: Agent[]; total: number; page: number; limit: number }> => {
     const response = await api.get('/agents', { params });
-    return response.data.data;
+    // agents.controller手工内包装{success,data,timestamp}叠加全局envelope=双层信封——载荷在
+    // response.data.data.data（QA 3102 node实锤）。v1.2 TD-005后端撕手工内包装后随删外层unwrap
+    return unwrapEnvelope<{ items: Agent[]; total: number; page: number; limit: number }>(
+      unwrapEnvelope(response.data),
+    );
   },
 };

@@ -27,8 +27,15 @@ describe('commentService - V5.7契约适配', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('should_use_v57_list_route_and_normalize_shape', async () => {
+    // 真HTTP包深（#13第四形态）：axios response.data=全局envelope{success,...,data}
     mockedApi.get.mockResolvedValueOnce({
-      data: { total: 1, page: 2, pageSize: 20, comments: [backendComment] },
+      data: {
+        success: true,
+        statusCode: 200,
+        message: 'Success',
+        data: { total: 1, page: 2, pageSize: 20, comments: [backendComment] },
+        timestamp: '2026-12-01T00:00:00Z',
+      },
     });
     const res = await commentService.getComments('t-1', 2);
     expect(mockedApi.get).toHaveBeenCalledWith('/comments/task/t-1', { params: { page: 2, pageSize: 20 } });
@@ -40,13 +47,17 @@ describe('commentService - V5.7契约适配', () => {
   });
 
   it('should_post_to_comments_root_with_taskId_in_body', async () => {
-    mockedApi.post.mockResolvedValueOnce({ data: backendComment });
+    mockedApi.post.mockResolvedValueOnce({
+      data: { success: true, statusCode: 201, message: 'Success', data: backendComment, timestamp: '2026-12-01T00:00:00Z' },
+    });
     await commentService.createComment('t-1', { content: 'hello' });
     expect(mockedApi.post).toHaveBeenCalledWith('/comments', { taskId: 't-1', content: 'hello' });
   });
 
   it('should_keep_put_delete_routes_unchanged', async () => {
-    mockedApi.put.mockResolvedValueOnce({ data: backendComment });
+    mockedApi.put.mockResolvedValueOnce({
+      data: { success: true, statusCode: 200, message: 'Success', data: backendComment, timestamp: '2026-12-01T00:00:00Z' },
+    });
     await commentService.updateComment('c-1', { content: 'x' });
     expect(mockedApi.put).toHaveBeenCalledWith('/comments/c-1', { content: 'x' });
     mockedApi.delete.mockResolvedValueOnce({});
