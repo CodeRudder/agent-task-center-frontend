@@ -2,7 +2,7 @@
  * Agent状态管理
  */
 import { create } from 'zustand';
-import { Agent, TokenLog, AgentStatistics, PaginatedResponse, FilterParams, PaginationParams } from '@/types';
+import { Agent, AgentStatistics, PaginatedResponse, FilterParams, PaginationParams } from '@/types';
 import AgentService from '@/services/agentService';
 
 interface AgentState {
@@ -10,7 +10,6 @@ interface AgentState {
   agents: Agent[];
   selectedAgents: string[];
   currentAgent: Agent | null;
-  tokenLogs: TokenLog[];
   agentStatistics: AgentStatistics | null;
   isLoading: boolean;
   error: string | null;
@@ -28,11 +27,8 @@ interface AgentState {
   createAgent: (data: Partial<Agent>) => Promise<Agent>;
   updateAgent: (id: string, data: Partial<Agent>) => Promise<Agent>;
   deleteAgent: (id: string) => Promise<void>;
-  generateToken: (agentId: string) => Promise<string>;
   regenerateToken: (agentId: string) => Promise<string>;
   revokeToken: (agentId: string) => Promise<void>;
-  batchRevokeTokens: (agentIds: string[]) => Promise<{ success: number; failed: number }>;
-  loadTokenLogs: (agentId: string, params?: any) => Promise<void>;
   loadAgentStatistics: (agentId: string) => Promise<void>;
   toggleAgentSelection: (agentId: string) => void;
   toggleAllAgents: () => void;
@@ -46,7 +42,6 @@ export const useAgentStore = create<AgentState>((set, get) => ({
   agents: [],
   selectedAgents: [],
   currentAgent: null,
-  tokenLogs: [],
   agentStatistics: null,
   isLoading: false,
   error: null,
@@ -161,32 +156,6 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     }
   },
 
-  // 生成Token
-  generateToken: async (agentId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const { token } = await AgentService.generateToken(agentId);
-      // @ts-ignore
-      set((state) => ({
-        agents: state.agents.map((a) =>
-          a.id === agentId ? { ...a, tokenStatus: 'generated' as const } : a
-        ),
-        currentAgent:
-          state.currentAgent?.id === agentId
-            ? { ...state.currentAgent, tokenStatus: 'generated' as const }
-            : state.currentAgent,
-        isLoading: false,
-      }));
-      return token;
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '生成Token失败',
-      });
-      throw error;
-    }
-  },
-
   // 重新生成Token
   regenerateToken: async (agentId: string) => {
     set({ isLoading: true, error: null });
@@ -233,46 +202,6 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       set({
         isLoading: false,
         error: error.response?.data?.message || '撤销Token失败',
-      });
-      throw error;
-    }
-  },
-
-  // 批量撤销Token
-  batchRevokeTokens: async (agentIds: string[]) => {
-    set({ isLoading: true, error: null });
-    try {
-      const result = await AgentService.batchRevokeTokens(agentIds);
-      // @ts-ignore
-      set((state) => ({
-        agents: state.agents.map((a) =>
-          agentIds.includes(a.id) ? { ...a, tokenStatus: 'revoked' as const } : a
-        ),
-        isLoading: false,
-      }));
-      return result;
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '批量撤销Token失败',
-      });
-      throw error;
-    }
-  },
-
-  // 加载Token操作日志
-  loadTokenLogs: async (agentId: string, params = {}) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response: PaginatedResponse<TokenLog> = await AgentService.getTokenLogs(agentId, params);
-      set({
-        tokenLogs: response.items,
-        isLoading: false,
-      });
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '加载操作日志失败',
       });
       throw error;
     }

@@ -5,8 +5,6 @@ import apiClient from './api';
 import { unwrapEnvelope } from '@/types/api';
 import {
   Agent,
-  TokenInfo,
-  TokenLog,
   AgentStatistics,
   PaginatedResponse,
   FilterParams,
@@ -85,14 +83,6 @@ export class AgentService {
   }
 
   /**
-   * 生成Token
-   */
-  static async generateToken(agentId: string): Promise<{ token: string }> {
-    const response = await apiClient.post(`/admin/agents/${agentId}/generate-token`);
-    return response.data;
-  }
-
-  /**
    * 重新生成Token
    */
   static async regenerateToken(agentId: string): Promise<{ token: string }> {
@@ -105,33 +95,6 @@ export class AgentService {
    */
   static async revokeToken(agentId: string): Promise<void> {
     await apiClient.post(`/admin/agents/${agentId}/revoke-token`);
-  }
-
-  /**
-   * 批量撤销Token
-   */
-  static async batchRevokeTokens(agentIds: string[]): Promise<{ success: number; failed: number }> {
-    const response = await apiClient.post('/admin/agents/batch-revoke-tokens', { agentIds });
-    return response.data;
-  }
-
-  /**
-   * 获取Token信息
-   */
-  static async getTokenInfo(agentId: string): Promise<TokenInfo> {
-    const response = await apiClient.get(`/admin/agents/${agentId}/token-info`);
-    return response.data;
-  }
-
-  /**
-   * 获取Token操作日志
-   */
-  static async getTokenLogs(
-    agentId: string,
-    params?: { startDate?: string; endDate?: string; page?: number; pageSize?: number }
-  ): Promise<PaginatedResponse<TokenLog>> {
-    const response = await apiClient.get(`/admin/agents/${agentId}/token-logs`, { params });
-    return response.data;
   }
 
   /**

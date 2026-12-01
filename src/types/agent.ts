@@ -55,13 +55,6 @@ export interface Agent {
   tags: string[];
 }
 
-export interface TokenInfo {
-  status: TokenStatus;
-  createdAt?: string;
-  lastUsedAt?: string;
-  usageCount?: number;
-}
-
 export interface AgentStatistics {
   currentTasks: number;
   maxTasks: number;
@@ -69,22 +62,6 @@ export interface AgentStatistics {
   totalTasks: number;
   completionRate: number;
   averageDuration: number;
-}
-
-export interface TokenLog {
-  id: string;
-  agentId: string;
-  action: TokenAction;
-  operator: string;
-  details: string;
-  timestamp: string;
-}
-
-export enum TokenAction {
-  GENERATE = 'generate',
-  REGENERATE = 'regenerate',
-  REVOKE = 'revoke',
-  CREATE_AGENT = 'create_agent',
 }
 
 // V5.2 P0: Agent能力标签
