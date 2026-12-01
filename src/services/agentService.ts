@@ -9,9 +9,6 @@ import {
   PaginatedResponse,
   FilterParams,
   PaginationParams,
-  AgentCapability,
-  AgentLoad,
-  AgentPerformance,
   AgentLoadSummary,
   ExtendedAgent,
 } from '@/types';
@@ -22,9 +19,14 @@ export class AgentService {
    */
   static async getAgents(
     params?: PaginationParams & FilterParams
-  ): Promise<PaginatedResponse<Agent>> {
+  ): Promise<{ items: Agent[]; total: number; page: number; limit: number }> {
+    // TD-005(B3)审计钉证：GET /admin/agents系admin.controller手工内包装（TD-005 A件限定
+    // agents.controller单文件，admin面不在撕包范围）→双层信封仍在，载荷在data.data.data——
+    // 旧实现裸返response.data（全envelope）致store读.items=undefined（V5下拉空真因），双unwrap修正
     const response = await apiClient.get('/admin/agents', { params });
-    return response.data;
+    return unwrapEnvelope<{ items: Agent[]; total: number; page: number; limit: number }>(
+      unwrapEnvelope(response.data),
+    );
   }
 
   /**
@@ -35,12 +37,11 @@ export class AgentService {
   ): Promise<PaginatedResponse<ExtendedAgent>> {
     // 路径对齐backend agents.controller @Controller('agents')（api/v1前缀由baseURL承担，禁双前缀——
     // 旧'/api/v1/agents'在VITE_API_URL非空环境=404）；QueryAgentDto收page+limit≤100（发pageSize必400，
-    // QA 3102实弹钉证）；响应为全局envelope{success,data}→取data（旧直返envelope致.items恒undefined）
+    // QA 3102实弹钉证）
+    // TD-005(B)：backend已撕手工内包装（7路由返裸DTO）→全局envelope单层，载荷在data.data；
+    // 单次unwrapEnvelope即得载荷（双层双unwrap旧态随TD-005 A件废止）
     const response = await apiClient.get('/agents', { params });
-    // agents.controller手工内包装叠加全局envelope=双层信封，载荷在data.data.data（QA node实锤）
-    return unwrapEnvelope<PaginatedResponse<ExtendedAgent>>(
-      unwrapEnvelope(response.data),
-    );
+    return unwrapEnvelope<PaginatedResponse<ExtendedAgent>>(response.data);
   }
 
   /**
@@ -51,13 +52,6 @@ export class AgentService {
     return response.data;
   }
 
-  /**
-   * 获取Agent详情（含能力标签）- V5.2 P0
-   */
-  static async getAgentDetails(id: string): Promise<ExtendedAgent> {
-    const response = await apiClient.get(`/api/v1/agents/${id}`);
-    return response.data;
-  }
 
   /**
    * 创建Agent
@@ -75,24 +69,7 @@ export class AgentService {
     return response.data;
   }
 
-  /**
-   * 删除Agent
-   */
 
-  /**
-   * 重新生成Token
-   */
-  static async regenerateToken(agentId: string): Promise<{ token: string }> {
-    const response = await apiClient.post(`/admin/agents/${agentId}/regenerate-token`);
-    return response.data;
-  }
-
-  /**
-   * 撤销Token
-   */
-  static async revokeToken(agentId: string): Promise<void> {
-    await apiClient.post(`/admin/agents/${agentId}/revoke-token`);
-  }
 
   /**
    * 获取Agent统计信息
@@ -104,78 +81,22 @@ export class AgentService {
 
   // ============ V5.2 P0 新增API ============
 
-  /**
-   * 获取Agent负载详情 - V5.2 P0
-   */
-  static async getAgentLoad(agentId: string): Promise<AgentLoad> {
-    const response = await apiClient.get(`/api/v1/agents/${agentId}/load`);
-    return response.data;
-  }
 
   /**
    * 获取负载汇总 - V5.2 P0
    */
   static async getLoadSummary(): Promise<AgentLoadSummary> {
-    // ⚠️ backend从无/agents/load-summary路由（出生即死，同history端点家族）——调用方catch(null)兜底；
-    // 候后端交付或页面降级裁定，本方法不伪装可用
+    // TD-005(B)注释刷新：路由已存在——v1.1.4池③5fac712交付GET /agents/load-summary（单层纪律，
+    // Architect/QA 3102实弹矩阵样本）；旧"出生即死"注释stale废止
+    // 单层契约：全局envelope一层，单次unwrapEnvelope即载荷
     const response = await apiClient.get('/agents/load-summary');
-    return unwrapEnvelope<AgentLoadSummary>(unwrapEnvelope(response.data));
+    return unwrapEnvelope<AgentLoadSummary>(response.data);
   }
 
-  /**
-   * 获取Agent表现统计 - V5.2 P0
-   */
-  static async getAgentPerformance(
-    agentId: string,
-    period: string = 'last_30_days'
-  ): Promise<AgentPerformance> {
-    const response = await apiClient.get(`/api/v1/agents/${agentId}/performance`, {
-      params: { period },
-    });
-    return response.data;
-  }
 
-  /**
-   * 获取Agent表现排行榜 - V5.2 P0
-   */
-  static async getPerformanceRanking(params?: {
-    period?: string;
-    sortBy?: 'completionRate' | 'onTimeRate' | 'avgCompletionTimeHours';
-    sortOrder?: 'asc' | 'desc';
-  }): Promise<{ agents: Array<{ agent: ExtendedAgent; performance: AgentPerformance }> }> {
-    const response = await apiClient.get('/api/v1/agents/performance-ranking', { params });
-    return response.data;
-  }
 
-  /**
-   * 添加Agent能力标签 - V5.2 P0
-   */
-  static async addCapability(
-    agentId: string,
-    capability: string,
-    proficiency: number = 3
-  ): Promise<AgentCapability> {
-    const response = await apiClient.post(`/api/v1/agents/${agentId}/capabilities`, {
-      capability,
-      proficiency,
-    });
-    return response.data;
-  }
 
-  /**
-   * 删除Agent能力标签 - V5.2 P0
-   */
-  static async removeCapability(agentId: string, capId: string): Promise<void> {
-    await apiClient.delete(`/api/v1/agents/${agentId}/capabilities/${capId}`);
-  }
 
-  /**
-   * 获取Agent能力标签列表 - V5.2 P0
-   */
-  static async getCapabilities(agentId: string): Promise<AgentCapability[]> {
-    const response = await apiClient.get(`/api/v1/agents/${agentId}/capabilities`);
-    return response.data;
-  }
 
 
   /**

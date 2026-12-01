@@ -8,7 +8,6 @@ import AgentService from '@/services/agentService';
 interface AgentState {
   // 状态
   agents: Agent[];
-  selectedAgents: string[];
   currentAgent: Agent | null;
   agentStatistics: AgentStatistics | null;
   isLoading: boolean;
@@ -26,12 +25,7 @@ interface AgentState {
   loadAgent: (id: string) => Promise<void>;
   createAgent: (data: Partial<Agent>) => Promise<Agent>;
   updateAgent: (id: string, data: Partial<Agent>) => Promise<Agent>;
-  regenerateToken: (agentId: string) => Promise<string>;
-  revokeToken: (agentId: string) => Promise<void>;
   loadAgentStatistics: (agentId: string) => Promise<void>;
-  toggleAgentSelection: (agentId: string) => void;
-  toggleAllAgents: () => void;
-  clearSelection: () => void;
   setFilters: (filters: FilterParams) => void;
   clearError: () => void;
 }
@@ -39,7 +33,6 @@ interface AgentState {
 export const useAgentStore = create<AgentState>((set, get) => ({
   // 初始状态
   agents: [],
-  selectedAgents: [],
   currentAgent: null,
   agentStatistics: null,
   isLoading: false,
@@ -57,15 +50,17 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const mergedParams = { ...get().filters, ...params };
-      const response: PaginatedResponse<Agent> = await AgentService.getAgents(mergedParams);
+      // TD-005(B3)：类型随AgentListResponseDto真形（items/total/page/limit），不再借PaginatedResponse谎型
+      const response = await AgentService.getAgents(mergedParams);
 
       set({
         agents: response.items,
         pagination: {
           page: response.page,
-          pageSize: response.pageSize,
+          // TD-005(B3)审计钉证：AgentListResponseDto分页字段=page/limit（无pageSize/totalPages）
+          pageSize: response.limit,
           total: response.total,
-          totalPages: response.totalPages,
+          totalPages: response.limit > 0 ? Math.ceil(response.total / response.limit) : 1,
         },
         filters: mergedParams,
         isLoading: false,
@@ -136,57 +131,6 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     }
   },
 
-  // 重新生成Token
-  regenerateToken: async (agentId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const { token } = await AgentService.regenerateToken(agentId);
-      // @ts-ignore
-      set((state) => ({
-        agents: state.agents.map((a) =>
-          a.id === agentId ? { ...a, tokenStatus: 'generated' as const } : a
-        ),
-        currentAgent:
-          state.currentAgent?.id === agentId
-            ? { ...state.currentAgent, tokenStatus: 'generated' as const }
-            : state.currentAgent,
-        isLoading: false,
-      }));
-      return token;
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '重新生成Token失败',
-      });
-      throw error;
-    }
-  },
-
-  // 撤销Token
-  revokeToken: async (agentId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      await AgentService.revokeToken(agentId);
-      // @ts-ignore
-      set((state) => ({
-        agents: state.agents.map((a) =>
-          a.id === agentId ? { ...a, tokenStatus: 'revoked' as const } : a
-        ),
-        currentAgent:
-          state.currentAgent?.id === agentId
-            ? { ...state.currentAgent, tokenStatus: 'revoked' as const }
-            : state.currentAgent,
-        isLoading: false,
-      }));
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '撤销Token失败',
-      });
-      throw error;
-    }
-  },
-
   // 加载Agent统计信息
   loadAgentStatistics: async (agentId: string) => {
     set({ isLoading: true, error: null });
@@ -203,30 +147,6 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       });
       throw error;
     }
-  },
-
-  // 切换Agent选择状态
-  toggleAgentSelection: (agentId: string) => {
-    set((state) => ({
-      selectedAgents: state.selectedAgents.includes(agentId)
-        ? state.selectedAgents.filter((id) => id !== agentId)
-        : [...state.selectedAgents, agentId],
-    }));
-  },
-
-  // 切换所有Agent选择状态
-  toggleAllAgents: () => {
-    const { agents, selectedAgents } = get();
-    const allSelected = selectedAgents.length === agents.length && agents.length > 0;
-
-    set({
-      selectedAgents: allSelected ? [] : agents.map((a) => a.id),
-    });
-  },
-
-  // 清除选择
-  clearSelection: () => {
-    set({ selectedAgents: [] });
   },
 
   // 设置筛选条件
