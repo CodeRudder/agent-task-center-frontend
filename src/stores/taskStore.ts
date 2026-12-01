@@ -10,28 +10,6 @@ import {
 } from '@/types/task';
 import TaskService from '@/services/taskService';
 
-/**
- * 状态流转规则定义
- * 定义每个状态可以流转到的下一个状态列表
- */
-const TRANSITION_RULES: Record<TaskStatus, TaskStatus[]> = {
-  todo: ['in_progress'],
-  in_progress: ['review', 'blocked', 'todo'],
-  review: ['done', 'in_progress'],
-  blocked: ['in_progress'],
-  done: ['in_progress'],
-};
-
-/**
- * 需要填写原因的状态流转
- */
-const REQUIRE_REASON_TRANSITIONS: Array<[TaskStatus, TaskStatus]> = [
-  ['in_progress', 'blocked'],
-  ['in_progress', 'todo'],
-  ['review', 'in_progress'],
-  ['done', 'in_progress'],
-];
-
 interface TaskState {
   // 状态
   tasks: Task[];
@@ -67,10 +45,8 @@ interface TaskState {
   setSorting: (sorting: TaskSorting) => void;
   clearError: () => void;
 
-  // 新增：状态流转相关Actions
+  // 状态流转Actions（矩阵唯一权威在后端，v5-task-edit-api §4；D7/PM裁定前端不下发矩阵）
   updateTaskStatus: (taskId: string, status: TaskStatus, reason?: string) => Promise<Task>;
-  getNextStatuses: (currentStatus: TaskStatus) => TaskStatus[];
-  requireReason: (fromStatus: TaskStatus, toStatus: TaskStatus) => boolean;
 }
 
 export const useTaskStore = create<TaskState>((set, get) => ({
@@ -289,21 +265,12 @@ export const useTaskStore = create<TaskState>((set, get) => ({
    * @param currentStatus 当前状态
    * @returns 允许的状态列表
    */
-  getNextStatuses: (currentStatus: TaskStatus): TaskStatus[] => {
-    return TRANSITION_RULES[currentStatus] || [];
-  },
-
   /**
    * 检查状态流转是否需要填写原因
    * @param fromStatus 起始状态
    * @param toStatus 目标状态
    * @returns 是否需要填写原因
    */
-  requireReason: (fromStatus: TaskStatus, toStatus: TaskStatus): boolean => {
-    return REQUIRE_REASON_TRANSITIONS.some(
-      ([from, to]) => from === fromStatus && to === toStatus
-    );
-  },
 
   // ================================================================
 
