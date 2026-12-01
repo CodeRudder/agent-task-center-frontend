@@ -33,6 +33,7 @@ describe('taskStore - 状态流转功能', () => {
       title: '测试任务',
       description: '这是一个测试任务',
       status: 'in_progress' as TaskStatus,
+      version: 3, // §8.4：/status请求必须携带expectedVersion=3
       priority: 'medium',
       tags: [],
       attachments: [],
@@ -60,7 +61,7 @@ describe('taskStore - 状态流转功能', () => {
 
       expect(TaskService.updateTaskStatus).toHaveBeenCalledWith(
         mockTask.id,
-        { status: newStatus }
+        { status: newStatus, expectedVersion: 3 }
       );
       expect(result.status).toBe(newStatus);
       
@@ -90,13 +91,27 @@ describe('taskStore - 状态流转功能', () => {
 
       expect(TaskService.updateTaskStatus).toHaveBeenCalledWith(
         mockTask.id,
-        { status: newStatus, reason }
+        { status: newStatus, reason, expectedVersion: 3 }
       );
       expect(result.status).toBe(newStatus);
       
       // 验证store状态已更新
       const updatedStore = useTaskStore.getState();
       expect(updatedStore.tasks[0].status).toBe(newStatus);
+    });
+
+    it('应该在本地version缺失时前置拦截且不调用API（§8.4）', async () => {
+      const noVersionTask = { ...mockTask, version: undefined };
+      useTaskStore.setState({ tasks: [noVersionTask], currentTask: null });
+
+      const store = useTaskStore.getState();
+      await expect(store.updateTaskStatus(mockTask.id, 'review'))
+        .rejects.toThrow('任务版本信息未加载');
+
+      expect(TaskService.updateTaskStatus).not.toHaveBeenCalled();
+      const updatedStore = useTaskStore.getState();
+      expect(updatedStore.error).toBe('任务版本信息未加载，请刷新后重试');
+      expect(updatedStore.isLoading).toBe(false);
     });
 
     it('应该处理API错误并更新错误状态', async () => {

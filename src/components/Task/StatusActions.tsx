@@ -59,7 +59,7 @@ export const StatusActions: React.FC<StatusActionsProps> = ({
   nextStatuses: backendNextStatuses,
   reasonRequired: backendReasonRequired = false,
 }) => {
-  const { updateTaskStatus } = useTaskStore();
+  const { updateTaskStatus, loadTask } = useTaskStore();
   const [showReasonDialog, setShowReasonDialog] = React.useState(false);
   const [selectedStatus, setSelectedStatus] = React.useState<'todo' | 'in_progress' | 'review' | 'done' | 'blocked' | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
@@ -86,6 +86,11 @@ export const StatusActions: React.FC<StatusActionsProps> = ({
     try {
       await updateTaskStatus(taskId, newStatus);
     } catch (error: any) {
+      // 409并发冲突（§8.4）：本地version过期→拉取最新任务，按钮组随新version/nextStatuses自愈
+      if (error?.response?.status === 409 || error?.response?.data?.error?.code === 'VERSION_CONFLICT') {
+        loadTask(taskId);
+        return;
+      }
       // STATUS_TRANSITION_INVALID（§4.4）：details携带nextStatuses/reasonRequired，前端据此收敛选项
       const details: Array<{ field: string; message: string }> =
         error?.response?.data?.error?.details ?? [];
@@ -108,6 +113,13 @@ export const StatusActions: React.FC<StatusActionsProps> = ({
         await updateTaskStatus(taskId, selectedStatus, reason);
         setShowReasonDialog(false);
         setSelectedStatus(null);
+      } catch (error: any) {
+        // 409并发冲突（§8.4）：同主路径——拉取最新后关闭弹窗，避免拿着过期版本反复重试
+        if (error?.response?.status === 409 || error?.response?.data?.error?.code === 'VERSION_CONFLICT') {
+          loadTask(taskId);
+          setShowReasonDialog(false);
+          setSelectedStatus(null);
+        }
       } finally {
         setIsLoading(false);
       }

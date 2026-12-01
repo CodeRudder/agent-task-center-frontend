@@ -229,9 +229,21 @@ export const useTaskStore = create<TaskState>((set, get) => ({
    * @param reason 变更原因（某些流转必需）
    */
   updateTaskStatus: async (taskId: string, status: TaskStatus, reason?: string) => {
+    // §8.4版本守卫（architect 04:25断点修复）：/status请求必须携带expectedVersion，
+    // 否则v1.0.6+后端=400 VERSION_MISSING。store统一从本地状态解析（currentTask优先，
+    // tasks列表兜底），调用方零改动；解析不到=前置拦截并引导刷新。
+    const state0 = get();
+    const localTask =
+      (state0.currentTask?.id === taskId ? state0.currentTask : undefined) ??
+      state0.tasks.find((t) => t.id === taskId);
+    const expectedVersion = localTask?.version;
+    if (typeof expectedVersion !== 'number') {
+      set({ isLoading: false, error: '任务版本信息未加载，请刷新后重试' });
+      throw new Error('任务版本信息未加载，请刷新后重试');
+    }
     set({ isLoading: true, error: null });
     try {
-      const updatedTask = await TaskService.updateTaskStatus(taskId, { status, reason });
+      const updatedTask = await TaskService.updateTaskStatus(taskId, { status, reason, expectedVersion });
       
       set((state) => ({
         tasks: state.tasks.map((t) => 

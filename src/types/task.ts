@@ -156,6 +156,8 @@ export interface StatusHistoryItem {
 export interface UpdateTaskStatusRequest {
   status: TaskStatus;
   reason?: string;
+  /** 乐观锁版本号（§8.4 /status版本守卫；v1.0.6后端必填，缺失=400 VERSION_MISSING） */
+  expectedVersion: number;
 }
 
 /**

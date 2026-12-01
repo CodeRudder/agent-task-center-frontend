@@ -131,6 +131,19 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
       await updateTaskStatus(taskId, newStatus);
       showToast('状态已更新', 'success');
     } catch (error: any) {
+      // 409并发冲突（§8.4）：版本过期→刷新取新version，用户可直接重试（复用编辑路径模式）
+      if (isConflictError(error)) {
+        const v = getServerVersion(error);
+        showToast(`任务已被他人修改（当前版本 ${v ?? '未知'}），已刷新，请重试`, 'warning', 6000);
+        loadTask(taskId);
+        return;
+      }
+      // VERSION_MISSING前置拦截（store解析不到本地version时抛出）
+      if (!(error as any)?.response && (error as Error)?.message?.includes('请刷新')) {
+        showToast((error as Error).message, 'error', 6000);
+        loadTask(taskId);
+        return;
+      }
       // STATUS_TRANSITION_INVALID（§4.4）：错误详情携带from/to/nextStatuses，前端拼引导文案，零硬编码
       const body = error?.response?.data;
       const details: Array<{ field: string; message: string }> = body?.error?.details ?? [];
