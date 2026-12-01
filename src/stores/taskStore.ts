@@ -34,7 +34,7 @@ interface TaskState {
   ) => Promise<void>;
   loadTask: (id: string) => Promise<void>;
   createTask: (data: Partial<Task>) => Promise<Task>;
-  updateTask: (id: string, data: Partial<Task>) => Promise<Task>;
+  updateTask: (id: string, data: Partial<Task> & { expectedVersion?: number }) => Promise<Task>;
   deleteTask: (id: string) => Promise<void>;
   batchDeleteTasks: (ids: string[]) => Promise<{ success: number; failed: number }>;
   batchArchiveTasks: (ids: string[]) => Promise<{ success: number; failed: number }>;
@@ -140,7 +140,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   // 更新任务
-  updateTask: async (id: string, data: Partial<Task>) => {
+  updateTask: async (id: string, data: Partial<Task> & { expectedVersion?: number }) => {
     set({ isLoading: true, error: null });
     try {
       const task = await TaskService.updateTask(id, data);

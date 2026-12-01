@@ -59,6 +59,13 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // 乐观锁前置守卫（v1.0.7 B3）：expectedVersion缺失→后端必400 VERSION_MISSING，先拦截并引导刷新
+    if (!currentTask || typeof currentTask.version !== 'number') {
+      showToast('任务版本信息未加载，请刷新后重试', 'error');
+      loadTask(taskId);
+      return;
+    }
+
     // 字段级校验（v5-task-edit-api §2.3 校验矩阵）
     const title = formData.title.trim();
     if (!title) {
@@ -88,8 +95,8 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         dueDate: formData.dueDate || undefined,
         tags: formData.tags,
         // 乐观锁（§3）：携带打开弹窗时的版本号
-        expectedVersion: currentTask?.version,
-      } as any);
+        expectedVersion: currentTask.version,
+      });
 
       showToast('任务更新成功', 'success');
       onClose();
@@ -99,6 +106,17 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         const v = getServerVersion(error);
         showToast(`任务已被他人修改（当前版本 ${v ?? '未知'}），请刷新查看最新后重试`, 'warning', 6000);
         loadTask(taskId); // 拉取最新数据（含新version），用户可直接重试
+        return;
+      }
+      // v1.0.7 新400错误码映射（docs/impact/v107-frontend-impact.md B3/F2）
+      const errorCode: string | undefined = (error as any)?.response?.data?.error?.code;
+      if (errorCode === 'VERSION_MISSING') {
+        showToast('任务版本信息缺失（可能已被他人更新），已为你刷新，请重试', 'warning', 6000);
+        loadTask(taskId);
+        return;
+      }
+      if (errorCode === 'TASK_STATUS_IMMUTABLE_HERE') {
+        showToast('状态变更请使用状态流转按钮，编辑弹窗不支持直接改状态', 'warning', 6000);
         return;
       }
       console.error('更新任务失败:', error);
@@ -371,7 +389,12 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         <Button type="button" variant="secondary" onClick={onClose}>
           取消
         </Button>
-        <Button type="submit" variant="primary" loading={isLoading}>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={isLoading}
+          disabled={!currentTask || typeof currentTask.version !== 'number'}
+        >
           保存修改
         </Button>
       </div>
