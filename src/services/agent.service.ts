@@ -23,6 +23,25 @@ export interface Agent {
   lastApiAccessAt?: string | null;
 }
 
+/**
+ * BUG-V107-FE-01 信封防御化解包（window后FE批）：
+ * agents域存在全局envelope{success,timestamp,data}叠加controller手工内包装{success,data}的双层形态
+ * （TD-005：v1.2后端撕手工内包装后此函数自动收敛到单层，无需改动）。
+ * 策略：循环剥'data'键至最深业务层（上限3层防死循环），任何一层缺失返回null由调用方兜底，
+ * 杜绝 undefined.items 白屏。
+ */
+export const unwrapEnvelopeDeep = (payload: unknown): any => {
+  let cur: any = payload;
+  for (let i = 0; i < 3; i++) {
+    if (cur && typeof cur === 'object' && !Array.isArray(cur) && 'data' in cur) {
+      cur = cur.data;
+    } else {
+      break;
+    }
+  }
+  return cur ?? null;
+};
+
 export const agentService = {
   // 获取Agent列表
   getAgents: async (params?: {
@@ -30,13 +49,21 @@ export const agentService = {
     type?: string;
   }): Promise<Agent[]> => {
     const response = await api.get('/agents', { params });
-    return response.data.data.items;
+    const inner = unwrapEnvelopeDeep(response.data);
+    const items = inner?.items;
+    // FE-01：信封形态漂移时返回空数组而非undefined，AgentList不再白屏
+    return Array.isArray(items) ? (items as Agent[]) : [];
   },
 
   // 获取Agent详情
   getAgent: async (id: string): Promise<Agent> => {
     const response = await api.get(`/agents/${id}`);
-    return response.data.data;
+    const inner = unwrapEnvelopeDeep(response.data);
+    // FE-01：无有效载荷时抛可读错误（调用方catch展示），避免undefined字段级联崩溃
+    if (!inner || typeof inner !== 'object') {
+      throw new Error('Agent详情数据为空，请稍后重试');
+    }
+    return inner as Agent;
   },
 
   // 创建Agent

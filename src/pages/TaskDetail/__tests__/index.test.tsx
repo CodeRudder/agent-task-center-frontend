@@ -30,6 +30,36 @@ const renderPage = () =>
     </MemoryRouter>
   );
 
+describe('TaskDetail - BUG-V107-FE-02 assignments空值守卫', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(message, 'error').mockImplementation(() => undefined);
+  });
+
+  it('should_render_assignments_section_as_unassigned_when_field_absent', async () => {
+    // 后端从未实现assignments字段（恒undefined）——裸.length/map=白屏，守卫后应显示"未分配"
+    mockedGetTask.mockResolvedValueOnce({
+      id: 'uuid-1',
+      title: 'FE-02回归任务',
+      description: '无assignments字段',
+      status: 'todo',
+      priority: 'medium',
+      tags: [],
+      attachments: [],
+      createdBy: 'u-1',
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z',
+    } as any);
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('FE-02回归任务')).toBeInTheDocument();
+    });
+    expect(screen.getByText('未分配')).toBeInTheDocument();
+  });
+});
+
 describe('TaskDetail - TD-003/T2 404-for-both中性页', () => {
   beforeEach(() => {
     vi.clearAllMocks();

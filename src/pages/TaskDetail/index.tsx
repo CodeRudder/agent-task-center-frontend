@@ -170,9 +170,10 @@ const TaskDetail: React.FC = () => {
             {formatDate(task.updatedAt)}
           </Descriptions.Item>
           <Descriptions.Item label="负责人" span={2}>
-            {task.assignments.length > 0 ? (
+            {/* FE-02：assignments后端未实现（恒undefined），空值守卫防白屏（BUG-V107-FE-02） */}
+            {(task.assignments ?? []).length > 0 ? (
               <Space>
-                {task.assignments.map((assignment) => (
+                {(task.assignments ?? []).map((assignment) => (
                   <Tag key={assignment.agentId} icon={<Avatar size="small">{assignment.agentName[0]}</Avatar>}>
                     {assignment.agentName} ({assignment.role})
                   </Tag>
