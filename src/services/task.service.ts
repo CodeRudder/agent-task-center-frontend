@@ -3,6 +3,8 @@ import { unwrapEnvelope } from '@/types/api';
 
 export interface Task {
   id: string;
+  /** 乐观锁版本号（服务端维护，PATCH经expectedVersion回传） */
+  version: number;
   title: string;
   description: string;
   status: 'todo' | 'in_progress' | 'review' | 'done' | 'accepted' | 'rejected';
@@ -15,6 +17,10 @@ export interface Task {
     agentName: string;
     role: string;
   }>;
+  /** 状态机允许的下一状态（GET :id增强字段，v5-task-edit-api §4.5） */
+  nextStatuses?: string[];
+  /** 下一状态是否必须填写原因 */
+  reasonRequired?: boolean;
   createdAt: string;
   updatedAt: string;
   metadata?: {
@@ -44,7 +50,45 @@ export interface UpdateTaskDTO {
   priority?: 'low' | 'medium' | 'high' | 'urgent';
   progress?: number;
   dueDate?: string;
+  /** 乐观锁：必填（后端VERSION_MISSING=400强制），值来自Task.version */
+  expectedVersion?: number;
+  // 注意：status禁止在此DTO——状态流转唯一入口为 /status 端点（§4）
 }
+
+/** 409冲突响应体（v5-task-edit-api §3.3）：error.details数组携带currentVersion */
+export interface ConflictErrorBody {
+  success: false;
+  error: {
+    code: string;
+    message: string;
+    details?: Array<{ field: string; message: string }>;
+  };
+}
+
+/** 判断是否为并发冲突（409 VERSION_CONFLICT，v5-task-edit-api §3.3） */
+export const isConflictError = (
+  error: unknown
+): error is { response?: { status: number; data?: ConflictErrorBody } } => {
+  const status = (error as any)?.response?.status;
+  const code = (error as any)?.response?.data?.error?.code;
+  return status === 409 || code === 'VERSION_CONFLICT';
+};
+
+/** 从409错误体提取服务端当前version（details[].field==='currentVersion'） */
+export const getServerVersion = (error: unknown): number | undefined => {
+  if (!isConflictError(error)) return undefined;
+  const details = (error as any).response?.data?.error?.details ?? [];
+  const entry = details.find((d: { field: string }) => d.field === 'currentVersion');
+  const n = Number(entry?.message);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/** 从409错误体提取服务端最后更新时间（details[].field==='serverUpdatedAt'） */
+export const getServerUpdatedAt = (error: unknown): string | undefined => {
+  if (!isConflictError(error)) return undefined;
+  const details = (error as any).response?.data?.error?.details ?? [];
+  return details.find((d: { field: string }) => d.field === 'serverUpdatedAt')?.message;
+};
 
 export const taskService = {
   // 获取任务列表
