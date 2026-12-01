@@ -13,7 +13,6 @@ import TaskService from '@/services/taskService';
 interface TaskState {
   // 状态
   tasks: Task[];
-  selectedTasks: string[];
   currentTask: Task | null;
   isLoading: boolean;
   error: string | null;
@@ -36,11 +35,6 @@ interface TaskState {
   createTask: (data: Partial<Task>) => Promise<Task>;
   updateTask: (id: string, data: Partial<Task> & { expectedVersion?: number }) => Promise<Task>;
   deleteTask: (id: string) => Promise<void>;
-  batchDeleteTasks: (ids: string[]) => Promise<{ success: number; failed: number }>;
-  batchArchiveTasks: (ids: string[]) => Promise<{ success: number; failed: number }>;
-  toggleTaskSelection: (taskId: string) => void;
-  toggleAllTasks: () => void;
-  clearSelection: () => void;
   setFilters: (filters: TaskFilters) => void;
   setSorting: (sorting: TaskSorting) => void;
   clearError: () => void;
@@ -52,7 +46,6 @@ interface TaskState {
 export const useTaskStore = create<TaskState>((set, get) => ({
   // 初始状态
   tasks: [],
-  selectedTasks: [],
   currentTask: null,
   isLoading: false,
   error: null,
@@ -166,7 +159,6 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       await TaskService.deleteTask(id);
       set((state) => ({
         tasks: state.tasks.filter((t) => t.id !== id),
-        selectedTasks: state.selectedTasks.filter((tid) => tid !== id),
         isLoading: false,
       }));
     } catch (error: any) {
@@ -177,48 +169,6 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       throw error;
     }
   },
-
-  // 批量删除任务
-  batchDeleteTasks: async (ids: string[]) => {
-    set({ isLoading: true, error: null });
-    try {
-      const result = await TaskService.batchDeleteTasks(ids);
-      set((state) => ({
-        tasks: state.tasks.filter((t) => !ids.includes(t.id)),
-        selectedTasks: state.selectedTasks.filter((tid) => !ids.includes(tid)),
-        isLoading: false,
-      }));
-      return result;
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '批量删除任务失败',
-      });
-      throw error;
-    }
-  },
-
-  // 批量归档任务
-  batchArchiveTasks: async (ids: string[]) => {
-    set({ isLoading: true, error: null });
-    try {
-      const result = await TaskService.batchArchiveTasks(ids);
-      set((state) => ({
-        tasks: state.tasks.filter((t) => !ids.includes(t.id)),
-        selectedTasks: state.selectedTasks.filter((tid) => !ids.includes(tid)),
-        isLoading: false,
-      }));
-      return result;
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '批量归档任务失败',
-      });
-      throw error;
-    }
-  },
-
-  // 批量分配任务
 
   // ==================== 新增：状态流转相关Actions ====================
 
@@ -287,28 +237,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   // ================================================================
 
   // 切换任务选择状态
-  toggleTaskSelection: (taskId: string) => {
-    set((state) => ({
-      selectedTasks: state.selectedTasks.includes(taskId)
-        ? state.selectedTasks.filter((id) => id !== taskId)
-        : [...state.selectedTasks, taskId],
-    }));
-  },
 
   // 切换所有任务选择状态
-  toggleAllTasks: () => {
-    const { tasks, selectedTasks } = get();
-    const allSelected = selectedTasks.length === tasks.length && tasks.length > 0;
-
-    set({
-      selectedTasks: allSelected ? [] : tasks.map((t) => t.id),
-    });
-  },
 
   // 清除选择
-  clearSelection: () => {
-    set({ selectedTasks: [] });
-  },
 
   // 设置筛选条件
   setFilters: (filters: TaskFilters) => {

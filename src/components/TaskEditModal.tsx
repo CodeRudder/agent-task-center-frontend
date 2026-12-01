@@ -350,30 +350,6 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
             </label>
           </div>
         </div>
-        {/* 现有附件列表 */}
-        {currentTask.attachments && currentTask.attachments.length > 0 && (
-          <div className="mt-2 space-y-2">
-            <div className="text-sm text-gray-600">现有附件:</div>
-            {currentTask.attachments.map((attachment) => (
-              <div
-                key={attachment.id}
-                className="flex items-center justify-between p-2 bg-gray-50 rounded"
-              >
-                <a
-                  href={attachment.fileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-blue-600 hover:underline"
-                >
-                  {attachment.fileName}
-                </a>
-                <span className="text-xs text-gray-500">
-                  {(attachment.fileSize / 1024).toFixed(2)} KB
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
         {/* 新上传的文件 */}
         {files && files.length > 0 && (
           <div className="mt-2 space-y-2">

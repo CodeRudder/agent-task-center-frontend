@@ -42,7 +42,6 @@ export interface Task {
   assigneeName?: string;
   dueDate?: string;
   tags: string[];
-  attachments: TaskAttachment[];
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -112,16 +111,6 @@ export interface TaskComment {
   createdAt: string;
 }
 
-export interface TaskAttachment {
-  id: string;
-  taskId: string;
-  fileName: string;
-  fileSize: number;
-  fileType: string;
-  fileUrl: string;
-  uploadedBy: string;
-  uploadedAt: string;
-}
 
 export interface TaskHistory {
   id: string;

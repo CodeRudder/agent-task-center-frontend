@@ -19,7 +19,6 @@ import {
   MoreVertical,
   Edit,
   Trash2,
-  Archive,
   CheckSquare,
   Square,
 } from 'lucide-react';
@@ -34,25 +33,17 @@ const TaskListPage: React.FC = () => {
   // 删除确认弹窗状态
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<{ id: string; title: string } | null>(null);
-  const [batchDeleteDialogOpen, setBatchDeleteDialogOpen] = useState(false);
-  const [batchArchiveDialogOpen, setBatchArchiveDialogOpen] = useState(false);
 
 
   const {
     tasks,
-    selectedTasks,
     isLoading,
     pagination,
     filters,
     sorting,
     loadTasks,
-    toggleTaskSelection,
-    toggleAllTasks,
-    clearSelection,
     setFilters,
     setSorting,
-    batchDeleteTasks,
-    batchArchiveTasks,
   } = useTaskStore();
 
   const { loadAgents } = useAgentStore();
@@ -121,16 +112,6 @@ const TaskListPage: React.FC = () => {
     setDeleteDialogOpen(true);
   };
 
-  const handleBatchDelete = async () => {
-    if (selectedTasks.length === 0) return;
-    setBatchDeleteDialogOpen(true);
-  };
-
-  const handleBatchArchive = async () => {
-    if (selectedTasks.length === 0) return;
-    setBatchArchiveDialogOpen(true);
-  };
-
   const confirmDeleteTask = async () => {
     if (!taskToDelete) return;
     
@@ -141,28 +122,6 @@ const TaskListPage: React.FC = () => {
       loadTasks();
     } catch (error) {
       console.error('删除任务失败:', error);
-    }
-  };
-
-  const confirmBatchDelete = async () => {
-    try {
-      await batchDeleteTasks(selectedTasks);
-      setBatchDeleteDialogOpen(false);
-      clearSelection();
-      loadTasks();
-    } catch (error) {
-      console.error('批量删除失败:', error);
-    }
-  };
-
-  const confirmBatchArchive = async () => {
-    try {
-      await batchArchiveTasks(selectedTasks);
-      setBatchArchiveDialogOpen(false);
-      clearSelection();
-      loadTasks();
-    } catch (error) {
-      console.error('批量归档失败:', error);
     }
   };
 
@@ -271,26 +230,6 @@ const TaskListPage: React.FC = () => {
 
           {/* 操作按钮 */}
           <div className="flex items-center gap-2">
-            {selectedTasks.length > 0 && (
-              <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleBatchDelete}
-                  leftIcon={<Trash2 className="h-4 w-4" />}
-                >
-                  删除 ({selectedTasks.length})
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleBatchArchive}
-                  leftIcon={<Archive className="h-4 w-4" />}
-                >
-                  归档 ({selectedTasks.length})
-                </Button>
-              </>
-            )}
             <Button
               variant="primary"
               size="sm"
@@ -316,14 +255,6 @@ const TaskListPage: React.FC = () => {
               <table className="w-full">
                 <thead className="bg-gray-50 border-b">
                   <tr>
-                    <th className="px-4 py-3 text-left">
-                      <input
-                        type="checkbox"
-                        className="rounded border-gray-300"
-                        checked={selectedTasks.length === tasks.length && tasks.length > 0}
-                        onChange={toggleAllTasks}
-                      />
-                    </th>
                     <th
                       className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase cursor-pointer hover:text-gray-700"
                       onClick={() => handleSort('title')}
@@ -372,14 +303,6 @@ const TaskListPage: React.FC = () => {
                       className="hover:bg-gray-50 cursor-pointer"
                       onClick={() => handleViewTask(task.id)}
                     >
-                      <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          className="rounded border-gray-300"
-                          checked={selectedTasks.includes(task.id)}
-                          onChange={() => toggleTaskSelection(task.id)}
-                        />
-                      </td>
                       <td className="px-4 py-4">
                         <div className="text-sm font-medium text-gray-900">{task.title}</div>
                         {task.tags && task.tags.length > 0 && (
@@ -458,13 +381,6 @@ const TaskListPage: React.FC = () => {
                   onClick={() => handleViewTask(task.id)}
                 >
                   <div className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
-                      className="mt-1 rounded border-gray-300"
-                      checked={selectedTasks.includes(task.id)}
-                      onChange={() => toggleTaskSelection(task.id)}
-                      onClick={(e) => e.stopPropagation()}
-                    />
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <h3 className="text-sm font-medium text-gray-900">{task.title}</h3>
@@ -560,30 +476,6 @@ const TaskListPage: React.FC = () => {
         ] : undefined}
       />
 
-      {/* 批量删除确认弹窗 */}
-      <DeleteConfirmationDialog
-        isOpen={batchDeleteDialogOpen}
-        onClose={() => setBatchDeleteDialogOpen(false)}
-        onConfirm={confirmBatchDelete}
-        title="确认批量删除"
-        message={`确定要删除选中的 ${selectedTasks.length} 个任务吗？`}
-        itemInfo={[
-          { label: '删除数量', value: `${selectedTasks.length} 个任务` }
-        ]}
-      />
-
-      {/* 批量归档确认弹窗 */}
-      <DeleteConfirmationDialog
-        isOpen={batchArchiveDialogOpen}
-        onClose={() => setBatchArchiveDialogOpen(false)}
-        onConfirm={confirmBatchArchive}
-        title="确认批量归档"
-        message={`确定要归档选中的 ${selectedTasks.length} 个任务吗？`}
-        itemInfo={[
-          { label: '归档数量', value: `${selectedTasks.length} 个任务` }
-        ]}
-        danger={false}
-      />
     </div>
   );
 };
