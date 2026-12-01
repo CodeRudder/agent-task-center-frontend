@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useToast } from '@/hooks/useToast';
+import ToastContainer from '@/components/Toast';
 import PasswordInput from '@/components/PasswordInput';
 import Input from '@/components/Input';
 import Button from '@/components/Button';
@@ -13,7 +14,7 @@ import LoginError from '@/components/LoginError';
 export default function LoginPage() {
   const navigate = useNavigate();
   const { login, loginAttempts, checkLoginAttempts, error, clearError } = useAuthStore();
-  const { showToast } = useToast();
+  const { toasts, showToast, removeToast } = useToast();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -224,6 +225,7 @@ export default function LoginPage() {
           © 2026 Agent任务管理系统. All rights reserved.
         </div>
       </div>
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>
   );
 }
