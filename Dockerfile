@@ -3,6 +3,9 @@ FROM node:20-alpine as build
 
 WORKDIR /app
 
+# Explicit API base for reproducible builds
+ENV VITE_API_URL=/api/v1
+
 # Copy package files
 COPY package*.json ./
 
