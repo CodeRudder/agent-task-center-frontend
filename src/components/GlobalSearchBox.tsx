@@ -21,7 +21,6 @@ const GlobalSearchBox: React.FC<GlobalSearchBoxProps> = ({ visible, onClose }) =
 
   // 监控visible属性变化
   useEffect(() => {
-    console.log('🔍 [GlobalSearchBox] visible属性:', visible);
   }, [visible]);
 
   // 搜索任务
@@ -84,7 +83,6 @@ const GlobalSearchBox: React.FC<GlobalSearchBoxProps> = ({ visible, onClose }) =
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && visible) {
-        console.log('🔍 [GlobalSearchBox] Esc键触发，关闭Drawer');
         onClose();
       }
     };

@@ -22,7 +22,6 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   // Debug: 监控searchVisible状态变化
   useEffect(() => {
-    console.log('🔍 [Layout] searchVisible状态变化:', searchVisible);
   }, [searchVisible]);
 
   // 导航菜单项
@@ -85,27 +84,22 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // 调试：输出所有键盘事件
-      console.log('🔍 [Layout] 键盘事件:', e.key, e.code, e.ctrlKey, e.metaKey);
       
       // 使用e.code更可靠，同时支持大小写
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K' || e.code === 'KeyK')) {
-        console.log('🔍 [Layout] Ctrl+K快捷键触发！');
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation(); // 阻止其他监听器
         setSearchVisible(true);
-        console.log('🔍 [Layout] setSearchVisible(true)已调用');
         return false; // 额外的阻止
       }
     };
 
     // 使用document和capture: true确保最早捕获
     document.addEventListener('keydown', handleKeyDown, true);
-    console.log('🔍 [Layout] Ctrl+K事件监听器已添加');
     
     return () => {
       document.removeEventListener('keydown', handleKeyDown, true);
-      console.log('🔍 [Layout] Ctrl+K事件监听器已移除');
     };
   }, []);
 
@@ -160,9 +154,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             type="text"
             icon={<SearchOutlined />}
             onClick={() => {
-              console.log('🔍 [Layout] 搜索按钮点击！');
               setSearchVisible(true);
-              console.log('🔍 [Layout] setSearchVisible(true)已调用');
             }}
             style={{
               display: 'flex',

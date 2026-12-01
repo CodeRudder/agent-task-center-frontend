@@ -21,16 +21,12 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   const hasToken = !!localStorage.getItem('accessToken');
   const [isChecking, setIsChecking] = React.useState(true);
 
-  console.log('🔍 ProtectedRoute - isAuthenticated:', isAuthenticated);
-  console.log('🔍 ProtectedRoute - hasToken:', hasToken);
 
   React.useEffect(() => {
     // 如果localStorage有accessToken但isAuthenticated为false，自动获取用户信息
     if (hasToken && !isAuthenticated) {
-      console.log('🔍 ProtectedRoute - Has token but not authenticated, fetching user info...');
       getCurrentUser()
         .then(() => {
-          console.log('🔍 ProtectedRoute - User info fetched successfully');
           setIsChecking(false);
         })
         .catch((error) => {
@@ -47,7 +43,6 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
   // 如果isAuthenticated为true但没有accessToken，说明状态不一致，需要清除状态
   if (isAuthenticated && !hasToken) {
-    console.log('🔍 ProtectedRoute - State mismatch, clearing auth state and redirecting to /login');
     useAuthStore.setState({
       user: null,
       isAuthenticated: false,
@@ -58,16 +53,13 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
   // 正在检查认证状态
   if (isChecking) {
-    console.log('🔍 ProtectedRoute - Checking authentication...');
     return <div>Loading...</div>;
   }
 
   if (!isAuthenticated || !hasToken) {
-    console.log('🔍 ProtectedRoute - Not authenticated, redirecting to /login');
     return <Navigate to="/login" replace />;
   }
 
-  console.log('🔍 ProtectedRoute - Authenticated, showing protected content');
   return <Layout>{children}</Layout>;
 };
 
@@ -76,12 +68,9 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated } = useAuthStore();
   const hasToken = !!localStorage.getItem('accessToken');
 
-  console.log('🔍 PublicRoute - isAuthenticated:', isAuthenticated);
-  console.log('🔍 PublicRoute - hasToken:', hasToken);
 
   // 如果isAuthenticated为true但没有accessToken，说明状态不一致，需要清除状态
   if (isAuthenticated && !hasToken) {
-    console.log('🔍 PublicRoute - State mismatch, clearing auth state');
     useAuthStore.setState({
       user: null,
       isAuthenticated: false,
@@ -91,11 +80,9 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   }
 
   if (isAuthenticated && hasToken) {
-    console.log('🔍 PublicRoute - Already authenticated, redirecting to /');
     return <Navigate to="/" replace />;
   }
 
-  console.log('🔍 PublicRoute - Not authenticated, showing login page');
   return <>{children}</>;
 };
 

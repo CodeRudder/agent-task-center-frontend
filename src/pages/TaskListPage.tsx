@@ -26,8 +26,6 @@ import {
 
 const TaskListPage: React.FC = () => {
   // 🔍 调试日志 - 组件开始渲染
-  console.log('🔍 ========== TaskListPage 组件开始渲染 ==========');
-  console.log('🔍 组件加载时间:', new Date().toISOString());
   
   const [searchTerm, setSearchTerm] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -39,7 +37,6 @@ const TaskListPage: React.FC = () => {
   const [batchDeleteDialogOpen, setBatchDeleteDialogOpen] = useState(false);
   const [batchArchiveDialogOpen, setBatchArchiveDialogOpen] = useState(false);
 
-  console.log('🔍 State初始化完成');
 
   const {
     tasks,
@@ -60,25 +57,15 @@ const TaskListPage: React.FC = () => {
 
   const { loadAgents } = useAgentStore();
 
-  console.log('🔍 useTaskStore和useAgentStore加载完成');
-  console.log('🔍 tasks数量:', tasks?.length || 0);
-  console.log('🔍 isLoading:', isLoading);
 
   useEffect(() => {
-    console.log('🔍 ========== useEffect [] 执行 ==========');
-    console.log('🔍 开始加载tasks和agents');
     
     const loadData = async () => {
       try {
-        console.log('🔍 Calling loadTasks...');
         await loadTasks();
-        console.log('🔍 loadTasks completed');
         
-        console.log('🔍 Calling loadAgents...');
         await loadAgents();
-        console.log('🔍 loadAgents completed');
         
-        console.log('🔍 loadTasks和loadAgents已成功完成');
       } catch (error) {
         console.error('🔍 useEffect错误:', error);
       }
@@ -88,13 +75,9 @@ const TaskListPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    console.log('🔍 ========== useEffect [searchTerm] 执行 ==========');
-    console.log('🔍 searchTerm:', searchTerm);
     const timeoutId = setTimeout(() => {
-      console.log('🔍 搜索超时触发，设置filters');
       setFilters({ search: searchTerm || undefined });
       loadTasks();
-      console.log('🔍 loadTasks已调用（搜索）');
     }, 300);
 
     return () => clearTimeout(timeoutId);

@@ -33,7 +33,6 @@ export const usePolling = <T = any>(
         const response = await getWithETag<T>(url, { headers });
         
         if (response.status === 304) {
-          console.log('数据未变化');
           setLoading(false);
           return;
         }

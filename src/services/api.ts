@@ -29,8 +29,6 @@ apiClient.interceptors.request.use(
     }
     
     if (DEBUG_API) {
-      console.log('🔍 [API]', config.method?.toUpperCase(), config.url,
-        '| auth:', config.headers?.Authorization ? 'yes' : 'no');
     }
 
     return config;
