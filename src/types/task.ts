@@ -19,6 +19,10 @@ export interface Task {
   title: string;
   description: string;
   status: TaskStatus;
+  /** 乐观锁版本号（v5-task-edit-api §3；后端VERSION_MISSING=400强制前可缺省） */
+  version?: number;
+  /** 完成进度0-100（v5-task-edit-api §2.3） */
+  progress?: number;
   priority: TaskPriority;
   assigneeId?: string;
   assigneeName?: string;

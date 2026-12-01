@@ -9,6 +9,9 @@ import { Input } from '@/components/Input';
 import { Textarea } from '@/components/Textarea';
 import { Select } from '@/components/Select';
 import { TaskStatus, TaskPriority } from '@/types/task';
+import { isConflictError, getServerVersion } from '@/services/task.service';
+import { useToast } from '@/hooks/useToast';
+import ToastContainer from '@/components/Toast';
 import { Upload, X } from 'lucide-react';
 
 interface TaskEditModalProps {
@@ -17,13 +20,15 @@ interface TaskEditModalProps {
 }
 
 const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
-  const { updateTask, currentTask, loadTask, isLoading } = useTaskStore();
+  const { updateTask, updateTaskStatus, currentTask, loadTask, isLoading, getNextStatuses, requireReason } = useTaskStore();
   const { agents } = useAgentStore();
+  const { toasts, showToast, removeToast } = useToast();
 
   const [formData, setFormData] = useState({
     title: '',
     description: '',
-    status: 'todo' as TaskStatus,
+    // status已移出PATCH payload：状态流转唯一入口为 /status 端点（v5-task-edit-api §4）
+    progress: 0,
     priority: 'medium' as TaskPriority,
     assigneeId: '',
     dueDate: '',
@@ -42,7 +47,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
       setFormData({
         title: currentTask.title,
         description: currentTask.description,
-        status: currentTask.status,
+        progress: currentTask.progress ?? 0,
         priority: currentTask.priority,
         assigneeId: currentTask.assigneeId || '',
         dueDate: currentTask.dueDate || '',
@@ -54,26 +59,62 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.title.trim()) {
-      alert('请输入任务标题');
+    // 字段级校验（v5-task-edit-api §2.3 校验矩阵）
+    const title = formData.title.trim();
+    if (!title) {
+      showToast('请输入任务标题', 'error');
+      return;
+    }
+    if (title.length > 100) {
+      showToast('任务标题不超过100字符', 'error');
+      return;
+    }
+    if (formData.description.length > 2000) {
+      showToast('任务描述不超过2000字符', 'error');
+      return;
+    }
+    if (formData.progress < 0 || formData.progress > 100) {
+      showToast('进度必须在0-100之间', 'error');
       return;
     }
 
     try {
       await updateTask(taskId, {
-        title: formData.title,
+        title, // trim后提交（§2.3：纯空白=400）
         description: formData.description,
-        status: formData.status,
+        progress: formData.progress,
         priority: formData.priority,
         assigneeId: formData.assigneeId || undefined,
         dueDate: formData.dueDate || undefined,
         tags: formData.tags,
-      });
+        // 乐观锁（§3）：携带打开弹窗时的版本号
+        expectedVersion: currentTask?.version,
+      } as any);
 
+      showToast('任务更新成功', 'success');
       onClose();
-    } catch (error) {
+    } catch (error: any) {
+      // 409并发冲突（§3.3）：提示刷新，保留弹窗内容供用户决策
+      if (isConflictError(error)) {
+        const v = getServerVersion(error);
+        showToast(`任务已被他人修改（当前版本 ${v ?? '未知'}），请刷新查看最新后重试`, 'warning', 6000);
+        loadTask(taskId); // 拉取最新数据（含新version），用户可直接重试
+        return;
+      }
       console.error('更新任务失败:', error);
-      alert('更新任务失败，请重试');
+      showToast('更新任务失败，请重试', 'error');
+    }
+  };
+
+  // 状态流转：唯一入口走 /status 端点（§4），经store的updateTaskStatus
+  const handleStatusChange = async (newStatus: TaskStatus) => {
+    if (!currentTask) return;
+    try {
+      await updateTaskStatus(taskId, newStatus);
+      showToast('状态已更新', 'success');
+    } catch (error: any) {
+      const msg = error?.response?.data?.error?.message || '状态流转被拒绝';
+      showToast(msg, 'error');
     }
   };
 
@@ -115,6 +156,8 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
   }
 
   return (
+    <>
+      {toasts.length > 0 && <ToastContainer toasts={toasts} onRemove={removeToast} />}
     <form onSubmit={handleSubmit} className="space-y-4">
       {/* 标题 */}
       <Input
@@ -137,15 +180,11 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
       {/* 状态和优先级 */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Select
-          label="状态"
-          options={[
-            { value: 'todo', label: '待办' },
-            { value: 'in_progress', label: '进行中' },
-            { value: 'completed', label: '已完成' },
-            { value: 'cancelled', label: '已取消' },
-          ]}
-          value={formData.status}
-          onChange={(value) => setFormData({ ...formData, status: value as TaskStatus })}
+          label="状态流转"
+          options={getNextStatuses(currentTask.status).map((st) => ({ value: st, label: st }))}
+          value={currentTask.status}
+          onChange={(value) => handleStatusChange(value as TaskStatus)}
+          placeholder="选择目标状态（仅允许合法流转）"
         />
 
         <Select
@@ -158,6 +197,22 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
           ]}
           value={formData.priority}
           onChange={(value) => setFormData({ ...formData, priority: value as TaskPriority })}
+        />
+      </div>
+
+      {/* 进度（v5-task-edit-api §2.3：0-100） */}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          完成进度：{formData.progress}%
+        </label>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={formData.progress}
+          onChange={(e) => setFormData({ ...formData, progress: Number(e.target.value) })}
+          className="w-full accent-blue-500"
         />
       </div>
 
@@ -300,6 +355,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         </Button>
       </div>
     </form>
+    </>
   );
 };
 
