@@ -23,6 +23,10 @@ export interface Task {
   version?: number;
   /** 完成进度0-100（v5-task-edit-api §2.3） */
   progress?: number;
+  /** 状态机允许的下一状态（§4.5；缺失时前端fallback渲染枚举全集，后端400兜底） */
+  nextStatuses?: TaskStatus[];
+  /** 下一状态是否必须填写原因（§4.5） */
+  reasonRequired?: boolean;
   priority: TaskPriority;
   assigneeId?: string;
   assigneeName?: string;

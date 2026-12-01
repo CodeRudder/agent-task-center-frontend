@@ -20,7 +20,7 @@ interface TaskEditModalProps {
 }
 
 const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
-  const { updateTask, updateTaskStatus, currentTask, loadTask, isLoading, getNextStatuses, requireReason } = useTaskStore();
+  const { updateTask, updateTaskStatus, currentTask, loadTask, isLoading } = useTaskStore();
   const { agents } = useAgentStore();
   const { toasts, showToast, removeToast } = useToast();
 
@@ -113,10 +113,31 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
       await updateTaskStatus(taskId, newStatus);
       showToast('状态已更新', 'success');
     } catch (error: any) {
-      const msg = error?.response?.data?.error?.message || '状态流转被拒绝';
-      showToast(msg, 'error');
+      // STATUS_TRANSITION_INVALID（§4.4）：错误详情携带from/to/nextStatuses，前端拼引导文案，零硬编码
+      const body = error?.response?.data;
+      const details: Array<{ field: string; message: string }> = body?.error?.details ?? [];
+      const nexts = details.find((d) => d.field === 'nextStatuses')?.message;
+      const guide = nexts ? `，可先切换到 ${nexts}` : '';
+      const msg = `${body?.error?.message || '状态流转被拒绝'}${guide}`;
+      showToast(msg, 'warning', 6000);
     }
   };
+
+  // 流转选项口径（architect 11:26裁定）：
+  // 优先后端nextStatuses；缺失时fallback=TaskStatus枚举全集（全部可点），由后端400兜底。
+  // 严禁前端硬编码流转矩阵——矩阵唯一权威在后端（PM裁定）。
+  const statusOptions: Array<{ value: TaskStatus; label: string }> = (() => {
+    const labelOf: Record<TaskStatus, string> = {
+      todo: '待办',
+      in_progress: '进行中',
+      review: '评审中',
+      done: '已完成',
+      blocked: '已阻塞',
+    }; // 仅展示文案，非流转矩阵
+    const source = currentTask?.nextStatuses as TaskStatus[] | undefined;
+    const list = source && source.length > 0 ? source : (Object.keys(labelOf) as TaskStatus[]);
+    return list.map((st) => ({ value: st, label: labelOf[st] }));
+  })();
 
   const handleAddTag = () => {
     const tag = tagInput.trim();
@@ -181,7 +202,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Select
           label="状态流转"
-          options={getNextStatuses(currentTask.status).map((st) => ({ value: st, label: st }))}
+          options={statusOptions}
           value={currentTask.status}
           onChange={(value) => handleStatusChange(value as TaskStatus)}
           placeholder="选择目标状态（仅允许合法流转）"
