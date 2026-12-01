@@ -4,12 +4,8 @@
 import { create } from 'zustand';
 import {
   Task,
-  TaskComment,
-  TaskAttachment,
-  TaskHistory,
   TaskFilters,
   TaskSorting,
-  StatusHistoryItem,
   TaskStatus,
 } from '@/types/task';
 import TaskService from '@/services/taskService';
@@ -41,11 +37,6 @@ interface TaskState {
   tasks: Task[];
   selectedTasks: string[];
   currentTask: Task | null;
-  comments: TaskComment[];
-  attachments: TaskAttachment[];
-  history: TaskHistory[];
-  statusHistories: StatusHistoryItem[]; // 新增：状态变更历史
-  statistics: any;
   isLoading: boolean;
   error: string | null;
   pagination: {
@@ -69,18 +60,6 @@ interface TaskState {
   deleteTask: (id: string) => Promise<void>;
   batchDeleteTasks: (ids: string[]) => Promise<{ success: number; failed: number }>;
   batchArchiveTasks: (ids: string[]) => Promise<{ success: number; failed: number }>;
-  batchAssignTasks: (
-    ids: string[],
-    assigneeId: string
-  ) => Promise<{ success: number; failed: number }>;
-  loadComments: (taskId: string) => Promise<void>;
-  createComment: (taskId: string, content: string) => Promise<TaskComment>;
-  deleteComment: (taskId: string, commentId: string) => Promise<void>;
-  loadAttachments: (taskId: string) => Promise<void>;
-  uploadAttachment: (taskId: string, file: File) => Promise<TaskAttachment>;
-  deleteAttachment: (taskId: string, attachmentId: string) => Promise<void>;
-  loadHistory: (taskId: string) => Promise<void>;
-  loadStatistics: () => Promise<void>;
   toggleTaskSelection: (taskId: string) => void;
   toggleAllTasks: () => void;
   clearSelection: () => void;
@@ -90,7 +69,6 @@ interface TaskState {
 
   // 新增：状态流转相关Actions
   updateTaskStatus: (taskId: string, status: TaskStatus, reason?: string) => Promise<Task>;
-  getStatusHistories: (taskId: string, page?: number, limit?: number) => Promise<StatusHistoryItem[]>;
   getNextStatuses: (currentStatus: TaskStatus) => TaskStatus[];
   requireReason: (fromStatus: TaskStatus, toStatus: TaskStatus) => boolean;
 }
@@ -100,11 +78,6 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   tasks: [],
   selectedTasks: [],
   currentTask: null,
-  comments: [],
-  attachments: [],
-  history: [],
-  statusHistories: [], // 新增初始状态
-  statistics: null,
   isLoading: false,
   error: null,
   pagination: {
@@ -270,173 +243,6 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   // 批量分配任务
-  batchAssignTasks: async (ids: string[], assigneeId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const result = await TaskService.batchAssignTasks(ids, assigneeId);
-      set((state) => ({
-        tasks: state.tasks.map((t) =>
-          ids.includes(t.id)
-            ? { ...t, assigneeId, assigneeName: state.currentTask?.assigneeName }
-            : t
-        ),
-        isLoading: false,
-      }));
-      return result;
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '批量分配任务失败',
-      });
-      throw error;
-    }
-  },
-
-  // 加载评论
-  loadComments: async (taskId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const comments = await TaskService.getTaskComments(taskId);
-      set({
-        comments,
-        isLoading: false,
-      });
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '加载评论失败',
-      });
-      throw error;
-    }
-  },
-
-  // 创建评论
-  createComment: async (taskId: string, content: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const comment = await TaskService.createTaskComment(taskId, content);
-      set((state) => ({
-        comments: [...state.comments, comment],
-        isLoading: false,
-      }));
-      return comment;
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '创建评论失败',
-      });
-      throw error;
-    }
-  },
-
-  // 删除评论
-  deleteComment: async (taskId: string, commentId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      await TaskService.deleteTaskComment(taskId, commentId);
-      set((state) => ({
-        comments: state.comments.filter((c) => c.id !== commentId),
-        isLoading: false,
-      }));
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '删除评论失败',
-      });
-      throw error;
-    }
-  },
-
-  // 加载附件
-  loadAttachments: async (taskId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const attachments = await TaskService.getTaskAttachments(taskId);
-      set({
-        attachments,
-        isLoading: false,
-      });
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '加载附件失败',
-      });
-      throw error;
-    }
-  },
-
-  // 上传附件
-  uploadAttachment: async (taskId: string, file: File) => {
-    set({ isLoading: true, error: null });
-    try {
-      const attachment = await TaskService.uploadTaskAttachment(taskId, file);
-      set((state) => ({
-        attachments: [...state.attachments, attachment],
-        isLoading: false,
-      }));
-      return attachment;
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '上传附件失败',
-      });
-      throw error;
-    }
-  },
-
-  // 删除附件
-  deleteAttachment: async (taskId: string, attachmentId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      await TaskService.deleteTaskAttachment(taskId, attachmentId);
-      set((state) => ({
-        attachments: state.attachments.filter((a) => a.id !== attachmentId),
-        isLoading: false,
-      }));
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '删除附件失败',
-      });
-      throw error;
-    }
-  },
-
-  // 加载历史记录
-  loadHistory: async (taskId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const history = await TaskService.getTaskHistory(taskId);
-      set({
-        history,
-        isLoading: false,
-      });
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '加载历史记录失败',
-      });
-      throw error;
-    }
-  },
-
-  // 加载统计信息
-  loadStatistics: async () => {
-    set({ isLoading: true, error: null });
-    try {
-      const statistics = await TaskService.getTaskStatistics();
-      set({
-        statistics,
-        isLoading: false,
-      });
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '加载统计信息失败',
-      });
-      throw error;
-    }
-  },
 
   // ==================== 新增：状态流转相关Actions ====================
 
@@ -477,25 +283,6 @@ export const useTaskStore = create<TaskState>((set, get) => ({
    * @param page 页码，默认1
    * @param limit 每页数量，默认20
    */
-  getStatusHistories: async (taskId: string, page = 1, limit = 20) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await TaskService.getStatusHistories(taskId, page, limit);
-      
-      set({
-        statusHistories: response.items,
-        isLoading: false,
-      });
-      
-      return response.items;
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '加载状态历史失败',
-      });
-      throw error;
-    }
-  },
 
   /**
    * 获取允许流转的下一个状态列表
