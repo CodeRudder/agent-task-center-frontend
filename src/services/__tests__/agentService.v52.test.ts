@@ -1,10 +1,8 @@
 /**
  * AgentService契约测试 — TD-005(B)单层信封适配版
  *
- * 契约基线：TD-005 A件（backend agents.controller 7路由撕手工内包装）后：
- * - /agents* 路由=全局envelope单层（载荷在response.data.data）
- * - /admin/agents（admin.controller，A件范围外不撕）=手工内包装叠加全局envelope仍双层
- *   （载荷在response.data.data.data）
+ * 契约基线：TD-005 A件spec v2（backend 8路由撕手工内包装：agents.controller 7+admin @Get('agents')）后：
+ * - /agents* 与 /admin/agents 全部=全局envelope单层（载荷在response.data.data）
  * - 冷链批裁（C件）：getAgentDetails/getAgentLoad/getAgentPerformance/getPerformanceRanking/
  *   addCapability/removeCapability/getCapabilities/regenerateToken/revokeToken已删（Wave-2+TD-005零消费钉证）
  */
@@ -85,12 +83,12 @@ describe('AgentService — TD-005单层信封契约', () => {
   });
 
   describe('getAgents（/admin/agents admin面）', () => {
-    it('双层信封保持双unwrap：admin.controller不在TD-005 A件撕包范围', async () => {
+    it('单层信封：单次unwrap即载荷（spec v2附录A——admin @Get agents已入8路由撕包范围）', async () => {
       const list = { items: [{ id: '1', name: 'Agent 1' }], total: 1, page: 1, limit: 20 };
       vi.mocked(apiClient.get).mockResolvedValue({
         data: {
           success: true, statusCode: 200, message: 'Success',
-          data: { success: true, data: list, timestamp: '2026-12-02T00:00:00Z' },
+          data: list,
           timestamp: '2026-12-02T00:00:00Z',
         },
       });

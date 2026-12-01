@@ -20,12 +20,13 @@ export class AgentService {
   static async getAgents(
     params?: PaginationParams & FilterParams
   ): Promise<{ items: Agent[]; total: number; page: number; limit: number }> {
-    // TD-005(B3)审计钉证：GET /admin/agents系admin.controller手工内包装（TD-005 A件限定
-    // agents.controller单文件，admin面不在撕包范围）→双层信封仍在，载荷在data.data.data——
-    // 旧实现裸返response.data（全envelope）致store读.items=undefined（V5下拉空真因），双unwrap修正
+    // TD-005(B3·spec v2附录A)：A件扩至8路由——admin.controller @Get('agents') L19-29已入撕包范围
+    // （admin域agents兼容端点系agentStore在役消费线）→撕包后单层信封，载荷在data.data；
+    // 旧实现裸返response.data（全envelope）致store读.items=undefined（V5下拉渲染崩真因），
+    // 单次unwrapEnvelope修正（B组首项，Architect 04:32钉证序）
     const response = await apiClient.get('/admin/agents', { params });
     return unwrapEnvelope<{ items: Agent[]; total: number; page: number; limit: number }>(
-      unwrapEnvelope(response.data),
+      response.data,
     );
   }
 
