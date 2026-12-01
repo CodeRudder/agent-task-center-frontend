@@ -19,27 +19,31 @@ const mockCreate = vi.fn();
 const mockUpdate = vi.fn();
 const mockDelete = vi.fn();
 
+// 可变store状态：分页/空态测试按用例覆写
+const storeState: Record<string, any> = {
+  comments: [
+    {
+      id: 'c-1',
+      taskId: 't-1',
+      userId: 'u-9',
+      content: 'hello @alice check <img src=x> this',
+      createdAt: '2026-12-01T10:00:00Z',
+      updatedAt: '2026-12-01T10:00:00Z',
+      user: { id: 'u-9', name: '张三' },
+    },
+  ],
+  loading: false,
+  error: null,
+  total: 1,
+  page: 1,
+  fetchComments: mockFetch,
+  createComment: mockCreate,
+  updateComment: mockUpdate,
+  deleteComment: mockDelete,
+};
+
 vi.mock('@/stores/comment.store', () => ({
-  useCommentStore: () => ({
-    comments: [
-      {
-        id: 'c-1',
-        taskId: 't-1',
-        userId: 'u-9',
-        content: 'hello @alice check <img src=x> this',
-        createdAt: '2026-12-01T10:00:00Z',
-        updatedAt: '2026-12-01T10:00:00Z',
-        user: { id: 'u-9', name: '张三' },
-      },
-    ],
-    loading: false,
-    error: null,
-    total: 1,
-    fetchComments: mockFetch,
-    createComment: mockCreate,
-    updateComment: mockUpdate,
-    deleteComment: mockDelete,
-  }),
+  useCommentStore: () => storeState,
 }));
 
 const renderList = () => render(<CommentList taskId="t-1" />);
@@ -108,6 +112,29 @@ describe('CommentList 边界AC', () => {
     fireEvent.click(screen.getByRole('button', { name: /发表评论/ }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(2));
     expect((ta as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('should_refetch_with_page_number_when_pagination_changes', async () => {
+    storeState.total = 45; // 3页
+    renderList();
+    const page2 = screen.getByTitle('2');
+    fireEvent.click(page2);
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('t-1', 2));
+    storeState.total = 1;
+  });
+
+  it('should_hide_pagination_when_total_within_single_page', () => {
+    storeState.total = 1;
+    renderList();
+    expect(document.querySelector('.ant-pagination')).toBeNull();
+  });
+
+  it('should_show_pagination_with_total_when_multiple_pages', () => {
+    storeState.total = 45;
+    renderList();
+    expect(document.querySelector('.ant-pagination')).toBeTruthy();
+    expect(screen.getByText(/共 45 条/)).toBeTruthy();
+    storeState.total = 1;
   });
 
   it('should_ignore_second_click_while_first_submit_in_flight', async () => {

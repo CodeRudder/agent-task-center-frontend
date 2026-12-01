@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { List, Avatar, Input, Button, message, Spin, Empty, Popconfirm } from 'antd';
+import { List, Avatar, Input, Button, message, Spin, Empty, Popconfirm, Pagination } from 'antd';
 import { UserOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { useCommentStore } from '../../stores/comment.store';
 import { Comment } from '../../services/comment.service';
@@ -21,6 +21,9 @@ export interface CommentListProps {
  * 冻结若定为500，仅需改此常量（单一事实源）。
  */
 export const COMMENT_CONTENT_MAX = 2000;
+
+/** 分页大小：与comment.service.getComments默认limit=20严格一致（§V5.7 page/pageSize契约） */
+export const COMMENT_PAGE_SIZE = 20;
 
 /**
  * @提及渲染（V5.0文本语法版，评审会pre-converged）。
@@ -64,10 +67,12 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
   // 防重复提交本地锁（边界AC③）：全局loading是异步set，双击窗口期内拦不住
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  // M分页控件（评审会冻结项pre-built）：服务端分页，store.fetchComments按页替换
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
-    fetchComments(taskId);
-  }, [taskId, fetchComments]);
+    fetchComments(taskId, page);
+  }, [taskId, page, fetchComments]);
 
   const handleCreate = async () => {
     const content = newComment.trim();
@@ -126,6 +131,12 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
     try {
       await deleteComment(commentId);
       message.success('删除成功');
+      // 当前页删空且非第一页→回退一页重取，避免空页死路
+      if (comments.length === 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        fetchComments(taskId, page);
+      }
     } catch (err) {
       message.error('删除失败');
     } finally {
@@ -270,6 +281,15 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
           )}
         />
       )}
+      <Pagination
+        style={{ marginTop: 16, textAlign: 'right' }}
+        current={page}
+        pageSize={COMMENT_PAGE_SIZE}
+        total={total}
+        onChange={(p) => setPage(p)}
+        hideOnSinglePage
+        showTotal={(t) => `共 ${t} 条`}
+      />
     </div>
   );
 };
