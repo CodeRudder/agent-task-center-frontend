@@ -14,6 +14,38 @@ export interface CommentListProps {
   taskId: string;
 }
 
+/**
+ * 评论内容长度上限。
+ * 口径对齐 backend comment.dto.ts @MaxLength(2000)（v1.0.6 QA已签）。
+ * 注：PM四点立场中"501字符边界"与后端2000不一致，待09:30评审会裁决；
+ * 冻结若定为500，仅需改此常量（单一事实源）。
+ */
+export const COMMENT_CONTENT_MAX = 2000;
+
+/**
+ * @提及渲染（V5.0文本语法版，评审会pre-converged）。
+ * 实现红线（architect 12-01）：严禁 regex→span→innerHTML 注入路径——
+ * 会破坏 dangerouslySetInnerHTML=0 的 US-004 安全不变量。
+ * 正确做法：split 成 文本段/提及段 数组，JSX map 渲染 span（纯插值）。
+ */
+export const renderContentWithMentions = (content: string): React.ReactNode => {
+  // 捕获组分割：提及段以@开头，后接中英文/数字/下划线/连字符
+  const segments = content.split(/(@[A-Za-z0-9_\u4e00-\u9fa5-]+)/g);
+  return segments.map((seg, i) =>
+    seg.startsWith('@') && seg.length > 1 ? (
+      <span
+        key={i}
+        data-mention={seg}
+        style={{ color: '#1677ff', fontWeight: 500 }}
+      >
+        {seg}
+      </span>
+    ) : (
+      <React.Fragment key={i}>{seg}</React.Fragment>
+    ),
+  );
+};
+
 const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
   const {
     comments,
@@ -29,48 +61,75 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
   const [newComment, setNewComment] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
+  // 防重复提交本地锁（边界AC③）：全局loading是异步set，双击窗口期内拦不住
+  const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchComments(taskId);
   }, [taskId, fetchComments]);
 
   const handleCreate = async () => {
-    if (!newComment.trim()) {
+    const content = newComment.trim();
+    // 边界AC①：空评论双路径拦截（保留原行为）
+    if (!content) {
       message.warning('请输入评论内容');
       return;
     }
-
+    // 边界AC②：超长拦截（与后端@MaxLength同口径）
+    if (content.length > COMMENT_CONTENT_MAX) {
+      message.error(`评论内容最多${COMMENT_CONTENT_MAX}个字符`);
+      return;
+    }
+    // 边界AC③：防重复提交本地锁
+    if (submitting) return;
+    setSubmitting(true);
     try {
-      await createComment(taskId, { content: newComment });
+      await createComment(taskId, { content });
+      // 边界AC④：失败内容保留——仅成功清空输入
       setNewComment('');
       message.success('评论成功');
     } catch (err) {
       message.error('评论失败');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleUpdate = async (commentId: string) => {
-    if (!editContent.trim()) {
+    const content = editContent.trim();
+    if (!content) {
       message.warning('请输入评论内容');
       return;
     }
-
+    if (content.length > COMMENT_CONTENT_MAX) {
+      message.error(`评论内容最多${COMMENT_CONTENT_MAX}个字符`);
+      return;
+    }
+    if (submitting) return;
+    setSubmitting(true);
     try {
-      await updateComment(commentId, { content: editContent });
+      await updateComment(commentId, { content });
       setEditingId(null);
       setEditContent('');
       message.success('更新成功');
     } catch (err) {
       message.error('更新失败');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleDelete = async (commentId: string) => {
+    if (deletingId) return; // 防重复删除本地锁
+    setDeletingId(commentId);
     try {
       await deleteComment(commentId);
       message.success('删除成功');
     } catch (err) {
       message.error('删除失败');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -93,17 +152,24 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
   return (
     <div style={{ marginTop: 16 }}>
       <h3>评论 ({total})</h3>
-      
+
       {/* 新评论输入框 */}
       <div style={{ marginBottom: 16 }}>
         <Input.TextArea
           value={newComment}
           onChange={(e) => setNewComment(e.target.value)}
-          placeholder="写下你的评论..."
+          placeholder="写下你的评论...（支持 @提及）"
           autoSize={{ minRows: 3, maxRows: 6 }}
+          maxLength={COMMENT_CONTENT_MAX}
+          showCount
           style={{ marginBottom: 8 }}
         />
-        <Button type="primary" onClick={handleCreate} loading={loading}>
+        <Button
+          type="primary"
+          onClick={handleCreate}
+          loading={submitting}
+          disabled={submitting}
+        >
           发表评论
         </Button>
       </div>
@@ -134,7 +200,12 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
                   okText="确定"
                   cancelText="取消"
                 >
-                  <Button type="link" danger icon={<DeleteOutlined />}>
+                  <Button
+                    type="link"
+                    danger
+                    icon={<DeleteOutlined />}
+                    loading={deletingId === comment.id}
+                  >
                     删除
                   </Button>
                 </Popconfirm>,
@@ -164,12 +235,16 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
                         value={editContent}
                         onChange={(e) => setEditContent(e.target.value)}
                         autoSize={{ minRows: 2, maxRows: 4 }}
+                        maxLength={COMMENT_CONTENT_MAX}
+                        showCount
                         style={{ marginBottom: 8 }}
                       />
                       <Button
                         size="small"
                         type="primary"
                         onClick={() => handleUpdate(comment.id)}
+                        loading={submitting}
+                        disabled={submitting}
                         style={{ marginRight: 8 }}
                       >
                         保存
@@ -185,7 +260,9 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
                       </Button>
                     </div>
                   ) : (
-                    <div style={{ whiteSpace: 'pre-wrap' }}>{comment.content}</div>
+                    <div style={{ whiteSpace: 'pre-wrap' }}>
+                      {renderContentWithMentions(comment.content)}
+                    </div>
                   )
                 }
               />
