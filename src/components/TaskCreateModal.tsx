@@ -42,13 +42,16 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({ onClose }) => {
 
     try {
       await createTask({
-        title: formData.title,
+        // v1.0.7 A1修复：title提交前trim（与后端@Transform同口径，纯空白已在上拦截）
+        title: formData.title.trim(),
         description: formData.description,
         status: formData.status,
         priority: formData.priority,
         assigneeId: formData.assigneeId || undefined,
         dueDate: formData.dueDate || undefined,
         tags: formData.tags,
+        // attachments死字段已删除：CreateTaskDto白名单无此字段，全局forbidNonWhitelisted下发400
+        // （docs/impact/v107-frontend-impact.md A1实弹钉证）；附件上传实现时需后端先行扩DTO
       });
 
       onClose();
