@@ -67,21 +67,6 @@ export class TaskService {
   }
 
   /**
-   * 批量删除任务
-   */
-  static async batchDeleteTasks(ids: string[]): Promise<{ success: number; failed: number }> {
-    const response = await apiClient.post('/tasks/batch-delete', { ids });
-    return response.data;
-  }
-
-  /**
-   * 批量归档任务
-   */
-  static async batchArchiveTasks(ids: string[]): Promise<{ success: number; failed: number }> {
-    const response = await apiClient.post('/tasks/batch-archive', { ids });
-    return response.data;
-  }
-  /**
    * 更新任务状态（P1-6 状态流转优化）
    * @param taskId 任务ID
    * @param data 状态更新请求

@@ -49,7 +49,6 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({ onClose }) => {
         assigneeId: formData.assigneeId || undefined,
         dueDate: formData.dueDate || undefined,
         tags: formData.tags,
-        attachments: [], // 附件上传会在后续实现
       });
 
       onClose();

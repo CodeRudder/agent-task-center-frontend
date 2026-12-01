@@ -19,7 +19,6 @@ import {
   MoreVertical,
   Edit,
   Trash2,
-  Archive,
   CheckSquare,
   Square,
 } from 'lucide-react';
@@ -34,8 +33,6 @@ const TaskListPage: React.FC = () => {
   // 删除确认弹窗状态
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<{ id: string; title: string } | null>(null);
-  const [batchDeleteDialogOpen, setBatchDeleteDialogOpen] = useState(false);
-  const [batchArchiveDialogOpen, setBatchArchiveDialogOpen] = useState(false);
 
 
   const {
@@ -51,8 +48,6 @@ const TaskListPage: React.FC = () => {
     clearSelection,
     setFilters,
     setSorting,
-    batchDeleteTasks,
-    batchArchiveTasks,
   } = useTaskStore();
 
   const { loadAgents } = useAgentStore();
@@ -121,16 +116,6 @@ const TaskListPage: React.FC = () => {
     setDeleteDialogOpen(true);
   };
 
-  const handleBatchDelete = async () => {
-    if (selectedTasks.length === 0) return;
-    setBatchDeleteDialogOpen(true);
-  };
-
-  const handleBatchArchive = async () => {
-    if (selectedTasks.length === 0) return;
-    setBatchArchiveDialogOpen(true);
-  };
-
   const confirmDeleteTask = async () => {
     if (!taskToDelete) return;
     
@@ -141,28 +126,6 @@ const TaskListPage: React.FC = () => {
       loadTasks();
     } catch (error) {
       console.error('删除任务失败:', error);
-    }
-  };
-
-  const confirmBatchDelete = async () => {
-    try {
-      await batchDeleteTasks(selectedTasks);
-      setBatchDeleteDialogOpen(false);
-      clearSelection();
-      loadTasks();
-    } catch (error) {
-      console.error('批量删除失败:', error);
-    }
-  };
-
-  const confirmBatchArchive = async () => {
-    try {
-      await batchArchiveTasks(selectedTasks);
-      setBatchArchiveDialogOpen(false);
-      clearSelection();
-      loadTasks();
-    } catch (error) {
-      console.error('批量归档失败:', error);
     }
   };
 
@@ -271,26 +234,6 @@ const TaskListPage: React.FC = () => {
 
           {/* 操作按钮 */}
           <div className="flex items-center gap-2">
-            {selectedTasks.length > 0 && (
-              <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleBatchDelete}
-                  leftIcon={<Trash2 className="h-4 w-4" />}
-                >
-                  删除 ({selectedTasks.length})
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleBatchArchive}
-                  leftIcon={<Archive className="h-4 w-4" />}
-                >
-                  归档 ({selectedTasks.length})
-                </Button>
-              </>
-            )}
             <Button
               variant="primary"
               size="sm"
@@ -560,30 +503,6 @@ const TaskListPage: React.FC = () => {
         ] : undefined}
       />
 
-      {/* 批量删除确认弹窗 */}
-      <DeleteConfirmationDialog
-        isOpen={batchDeleteDialogOpen}
-        onClose={() => setBatchDeleteDialogOpen(false)}
-        onConfirm={confirmBatchDelete}
-        title="确认批量删除"
-        message={`确定要删除选中的 ${selectedTasks.length} 个任务吗？`}
-        itemInfo={[
-          { label: '删除数量', value: `${selectedTasks.length} 个任务` }
-        ]}
-      />
-
-      {/* 批量归档确认弹窗 */}
-      <DeleteConfirmationDialog
-        isOpen={batchArchiveDialogOpen}
-        onClose={() => setBatchArchiveDialogOpen(false)}
-        onConfirm={confirmBatchArchive}
-        title="确认批量归档"
-        message={`确定要归档选中的 ${selectedTasks.length} 个任务吗？`}
-        itemInfo={[
-          { label: '归档数量', value: `${selectedTasks.length} 个任务` }
-        ]}
-        danger={false}
-      />
     </div>
   );
 };
