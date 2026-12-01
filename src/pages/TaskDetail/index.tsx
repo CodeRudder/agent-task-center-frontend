@@ -20,9 +20,9 @@ import {
   CloseOutlined,
   ArrowLeftOutlined,
 } from '@ant-design/icons';
-import { taskService, Task } from '../../services/task.service';
+import TaskService from '@/services/taskService';
+import type { Task } from '@/types/task';
 import { mapLegacyStatus } from '../../types/task';
-import { useTaskStore } from '../../stores/task.store';
 import { formatDate, getPriorityColor } from '../../utils/storage';
 import CommentList from '../../components/Comment/CommentList';
 
@@ -50,7 +50,6 @@ const getStatusText = (status: string): string => {
 const TaskDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { removeTask } = useTaskStore();
   const [task, setTask] = useState<Task | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -60,7 +59,7 @@ const TaskDetail: React.FC = () => {
     
     try {
       setLoading(true);
-      const taskData = await taskService.getTask(id); // uuid直传，parseInt=NaN病（F1接线A方案）
+      const taskData = await TaskService.getTask(id); // uuid直传，parseInt=NaN病（F1接线A方案）
       setTask(taskData);
     } catch (error) {
       // TD-003/T2口径+F1A-4：404/400同中性页——不存在/无访问/垃圾id（ParseUUIDPipe
@@ -85,8 +84,7 @@ const TaskDetail: React.FC = () => {
     if (!task) return;
     
     try {
-      await taskService.deleteTask(task.id);
-      removeTask(task.id);
+      await TaskService.deleteTask(task.id);
       message.success('删除成功');
       navigate('/tasks');
     } catch (error) {

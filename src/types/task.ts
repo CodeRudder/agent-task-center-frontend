@@ -27,6 +27,16 @@ export interface Task {
   nextStatuses?: TaskStatus[];
   /** 下一状态是否必须填写原因（§4.5） */
   reasonRequired?: boolean;
+  /** 任务指派（D7合并自旧栈Task定义；后端返回） */
+  assignments?: Array<{ agentId: number; agentName: string; role: string }>;
+  /** 验收/驳回元数据（D7合并自旧栈Task定义；后端返回） */
+  metadata?: {
+    acceptComment?: string;
+    acceptedAt?: string;
+    rejectReason?: string;
+    requiredChanges?: string[];
+    rejectedAt?: string;
+  };
   priority: TaskPriority;
   assigneeId?: string;
   assigneeName?: string;

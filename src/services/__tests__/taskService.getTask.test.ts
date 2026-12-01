@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import api from '@/services/api';
-import { taskService } from '@/services/task.service';
+import TaskService from '@/services/taskService';
 
 vi.mock('@/services/api', () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
@@ -43,7 +43,7 @@ describe('task.service.getTask', () => {
   it('should_pass_uuid_string_raw_and_unwrap_single_envelope', async () => {
     mockedApi.get.mockResolvedValueOnce({ data: envelopeBody });
     const uuid = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
-    const task = await taskService.getTask(uuid);
+    const task = await TaskService.getTask(uuid);
     // uuid直传：URL含原始uuid（parseInt=NaN病回归断言）
     expect(mockedApi.get).toHaveBeenCalledWith(`/tasks/${uuid}`);
     // 单unwrap：返回载荷本体而非信封（信封字段不应泄漏）
@@ -55,7 +55,7 @@ describe('task.service.getTask', () => {
   it('should_not_mangle_task_id_to_nan', async () => {
     mockedApi.get.mockResolvedValueOnce({ data: envelopeBody });
     const uuid = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
-    await taskService.getTask(uuid);
+    await TaskService.getTask(uuid);
     const calledUrl = vi.mocked(mockedApi.get).mock.calls[0][0] as string;
     expect(calledUrl).not.toContain('NaN');
     expect(calledUrl).toBe('/tasks/3f2504e0-4f89-11d3-9a0c-0305e82c3301');

@@ -9,7 +9,7 @@ import { Input } from '@/components/Input';
 import { Textarea } from '@/components/Textarea';
 import { Select } from '@/components/Select';
 import { TaskStatus, TaskPriority } from '@/types/task';
-import { isConflictError, getServerVersion } from '@/services/task.service';
+import { isConflictError, getServerVersion } from '@/services/taskService';
 import { useToast } from '@/hooks/useToast';
 import ToastContainer from '@/components/Toast';
 import { Upload, X } from 'lucide-react';

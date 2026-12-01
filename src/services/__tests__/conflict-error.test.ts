@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isConflictError, getServerVersion, getServerUpdatedAt } from '../task.service';
+import { isConflictError, getServerVersion, getServerUpdatedAt } from '../taskService';
 
 // 对齐 team-docs/api/v5-task-edit-api.md §3.3 错误体契约
 const conflict409 = {

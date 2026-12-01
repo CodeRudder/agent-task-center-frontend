@@ -73,10 +73,11 @@ describe('legacy TaskService live-methods envelope contract', () => {
     expect(task.id).toBe(UUID);
   });
 
-  it('updateTask_should_unwrap_task_payload', async () => {
-    mockedApi.put.mockResolvedValueOnce(envelope(backendTask(UUID, '改题')));
-    const task = await TaskService.updateTask(UUID, { title: '改题' } as never);
-    expect(mockedApi.put).toHaveBeenCalledWith(`/tasks/${UUID}`, { title: '改题' });
+  it('updateTask_should_use_patch_and_unwrap_task_payload', async () => {
+    // D7裁决：updateTask从PUT全量替换改为PATCH Merge Patch（v5-task-edit-api §2）
+    mockedApi.patch.mockResolvedValueOnce(envelope(backendTask(UUID, '改题')));
+    const task = await TaskService.updateTask(UUID, { title: '改题', expectedVersion: 3 } as never);
+    expect(mockedApi.patch).toHaveBeenCalledWith(`/tasks/${UUID}`, { title: '改题', expectedVersion: 3 });
     expect(task.title).toBe('改题');
   });
 
