@@ -112,3 +112,22 @@
 
 ---
 *dev2 · 24/7 · main=4da4e0b(前端)/592fa48(后端main)+dev1/v107-pipe-conversion tip 静态对照 + 3102实弹3探针*
+
+---
+
+## H. QA前端冒烟补充清单（协同发布v1.0.3-prod · dev2 04:30）
+
+> 基线：main=1158f61（36ef880 A1修复 + 76ec16d状态流转修复 + 258092a/F4-wave2清理 + 9d3a19b F2/D3）
+> ⚠️ 结构性教训：API冒烟会假绿（API自带version），断言必须走UI+网络面板
+
+| # | 断言 | 方法 | 通过标准 |
+|---|------|------|---------|
+| H1 | UI新建任务 | TaskListPage→新建→提交 | 201成功（无attachments字段=A1修复生效） |
+| H2 | UI编辑任务 | TaskEditModal改字段→保存 | 200；网络面板PATCH payload含expectedVersion |
+| H3 | **UI状态流转（直点）** | StatusActions点击状态按钮 | 200；网络面板PATCH :id/status payload含expectedVersion（76ec16d核心断言） |
+| H4 | **UI状态流转（需原因）** | reasonRequired流转→填原因提交 | 200；payload含expectedVersion+reason |
+| H5 | 版本冲突自愈 | 双开页面A/B交替改同任务后提交旧版本 | 409→toast提示+自动刷新；StatusActions按钮组随新version自愈 |
+| H6 | version缺失前置拦截 | 刷新页面前禁用窗口内直接提交（或stub清version） | 不发请求+提示刷新（76ec16d前置守卫） |
+| H7 | 258092a影响面：token路由 | TokenManagement页全操作（生成/再生/吊销/批吊销/token-info/token-logs） | 页面功能正常、控制台无死路由报错（F4删的是休眠链，canonical链=agent.service） |
+| H8 | F4 wave-2死页摘除 | 访问已删Agent死页路由/菜单遍历 | 菜单无死入口、路由不白屏（404/redirect可接受） |
+| H9 | bundle预检 | 拆镜像grep dist产物 | expectedVersion存在、attachments不存在、与TEST镜像md5一致 |
