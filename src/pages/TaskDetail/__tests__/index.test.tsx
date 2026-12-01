@@ -3,8 +3,8 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { message } from 'antd';
 
-vi.mock('../../../services/task.service', () => ({
-  taskService: {
+vi.mock('@/services/taskService', () => ({
+  default: {
     getTask: vi.fn(),
     deleteTask: vi.fn(),
     createTask: vi.fn(),
@@ -12,17 +12,14 @@ vi.mock('../../../services/task.service', () => ({
     updateTaskStatus: vi.fn(),
   },
 }));
-vi.mock('../../../stores/task.store', () => ({
-  useTaskStore: () => ({ removeTask: vi.fn() }),
-}));
 vi.mock('../../../components/Comment/CommentList', () => ({
   default: () => <div data-testid="comment-list-stub" />,
 }));
 
 import TaskDetail from '../index';
-import { taskService } from '../../../services/task.service';
+import TaskService from '@/services/taskService';
 
-const mockedGetTask = vi.mocked(taskService.getTask);
+const mockedGetTask = vi.mocked(TaskService.getTask);
 
 const renderPage = () =>
   render(

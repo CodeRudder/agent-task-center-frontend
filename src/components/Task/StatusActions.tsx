@@ -10,6 +10,10 @@ interface StatusActionsProps {
   taskId: string;
   currentStatus: 'todo' | 'in_progress' | 'review' | 'done' | 'blocked';
   disabled?: boolean;
+  /** 后端下发的可流转状态（§4.5）；缺失时fallback=枚举全集，由后端400兜底 */
+  nextStatuses?: Array<'todo' | 'in_progress' | 'review' | 'done' | 'blocked'>;
+  /** 目标流转是否必须填写原因（§4.5） */
+  reasonRequired?: boolean;
 }
 
 /**
@@ -52,30 +56,45 @@ export const StatusActions: React.FC<StatusActionsProps> = ({
   taskId,
   currentStatus,
   disabled = false,
+  nextStatuses: backendNextStatuses,
+  reasonRequired: backendReasonRequired = false,
 }) => {
-  const { getNextStatuses, updateTaskStatus, requireReason } = useTaskStore();
+  const { updateTaskStatus } = useTaskStore();
   const [showReasonDialog, setShowReasonDialog] = React.useState(false);
   const [selectedStatus, setSelectedStatus] = React.useState<'todo' | 'in_progress' | 'review' | 'done' | 'blocked' | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
 
-  const nextStatuses = getNextStatuses(currentStatus);
+  // 流转选项口径（architect 11:26裁定，PM追认）：
+  // 后端nextStatuses优先；缺失fallback=枚举全集（全部可点），由后端400兜底。
+  // 前端不维护流转矩阵（唯一权威=后端）。
+  const nextStatuses: Array<'todo' | 'in_progress' | 'review' | 'done' | 'blocked'> =
+    backendNextStatuses && backendNextStatuses.length > 0
+      ? backendNextStatuses
+      : (Object.keys(STATUS_CONFIG) as Array<'todo' | 'in_progress' | 'review' | 'done' | 'blocked'>);
 
   /**
    * 处理状态变更
    * @param newStatus 新状态
-   * @param requireReasonFlag 是否需要填写原因
    */
-  const handleStatusChange = async (newStatus: 'todo' | 'in_progress' | 'review' | 'done' | 'blocked', requireReasonFlag: boolean) => {
-    if (requireReasonFlag) {
+  const handleStatusChange = async (newStatus: 'todo' | 'in_progress' | 'review' | 'done' | 'blocked') => {
+    if (backendReasonRequired) {
       setSelectedStatus(newStatus);
       setShowReasonDialog(true);
-    } else {
-      setIsLoading(true);
-      try {
-        await updateTaskStatus(taskId, newStatus);
-      } finally {
-        setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    try {
+      await updateTaskStatus(taskId, newStatus);
+    } catch (error: any) {
+      // STATUS_TRANSITION_INVALID（§4.4）：details携带nextStatuses/reasonRequired，前端据此收敛选项
+      const details: Array<{ field: string; message: string }> =
+        error?.response?.data?.error?.details ?? [];
+      const allowed = details.find((d) => d.field === 'nextStatuses')?.message;
+      if (allowed) {
+        console.warn('非法流转，后端允许:', allowed);
       }
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -122,12 +141,12 @@ export const StatusActions: React.FC<StatusActionsProps> = ({
           <div className="flex flex-wrap gap-2">
             {nextStatuses.map((status) => {
               const config = STATUS_CONFIG[status] || STATUS_CONFIG.todo;
-              const requireReasonFlag = requireReason(currentStatus, status);
+              const requireReasonFlag = backendReasonRequired;
               
               return (
                 <button
                   key={status}
-                  onClick={() => handleStatusChange(status, requireReasonFlag)}
+                  onClick={() => handleStatusChange(status)}
                   disabled={isLoading}
                   className={`inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                     isLoading

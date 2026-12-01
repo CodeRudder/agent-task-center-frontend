@@ -19,6 +19,24 @@ export interface Task {
   title: string;
   description: string;
   status: TaskStatus;
+  /** 乐观锁版本号（v5-task-edit-api §3；后端VERSION_MISSING=400强制前可缺省） */
+  version?: number;
+  /** 完成进度0-100（v5-task-edit-api §2.3） */
+  progress?: number;
+  /** 状态机允许的下一状态（§4.5；缺失时前端fallback渲染枚举全集，后端400兜底） */
+  nextStatuses?: TaskStatus[];
+  /** 下一状态是否必须填写原因（§4.5） */
+  reasonRequired?: boolean;
+  /** 任务指派（D7合并自旧栈Task定义；后端返回） */
+  assignments?: Array<{ agentId: number; agentName: string; role: string }>;
+  /** 验收/驳回元数据（D7合并自旧栈Task定义；后端返回） */
+  metadata?: {
+    acceptComment?: string;
+    acceptedAt?: string;
+    rejectReason?: string;
+    requiredChanges?: string[];
+    rejectedAt?: string;
+  };
   priority: TaskPriority;
   assigneeId?: string;
   assigneeName?: string;
