@@ -37,15 +37,11 @@ const TaskListPage: React.FC = () => {
 
   const {
     tasks,
-    selectedTasks,
     isLoading,
     pagination,
     filters,
     sorting,
     loadTasks,
-    toggleTaskSelection,
-    toggleAllTasks,
-    clearSelection,
     setFilters,
     setSorting,
   } = useTaskStore();
@@ -259,14 +255,6 @@ const TaskListPage: React.FC = () => {
               <table className="w-full">
                 <thead className="bg-gray-50 border-b">
                   <tr>
-                    <th className="px-4 py-3 text-left">
-                      <input
-                        type="checkbox"
-                        className="rounded border-gray-300"
-                        checked={selectedTasks.length === tasks.length && tasks.length > 0}
-                        onChange={toggleAllTasks}
-                      />
-                    </th>
                     <th
                       className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase cursor-pointer hover:text-gray-700"
                       onClick={() => handleSort('title')}
@@ -315,14 +303,6 @@ const TaskListPage: React.FC = () => {
                       className="hover:bg-gray-50 cursor-pointer"
                       onClick={() => handleViewTask(task.id)}
                     >
-                      <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          className="rounded border-gray-300"
-                          checked={selectedTasks.includes(task.id)}
-                          onChange={() => toggleTaskSelection(task.id)}
-                        />
-                      </td>
                       <td className="px-4 py-4">
                         <div className="text-sm font-medium text-gray-900">{task.title}</div>
                         {task.tags && task.tags.length > 0 && (
@@ -401,13 +381,6 @@ const TaskListPage: React.FC = () => {
                   onClick={() => handleViewTask(task.id)}
                 >
                   <div className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
-                      className="mt-1 rounded border-gray-300"
-                      checked={selectedTasks.includes(task.id)}
-                      onChange={() => toggleTaskSelection(task.id)}
-                      onClick={(e) => e.stopPropagation()}
-                    />
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <h3 className="text-sm font-medium text-gray-900">{task.title}</h3>

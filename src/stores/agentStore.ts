@@ -26,7 +26,6 @@ interface AgentState {
   loadAgent: (id: string) => Promise<void>;
   createAgent: (data: Partial<Agent>) => Promise<Agent>;
   updateAgent: (id: string, data: Partial<Agent>) => Promise<Agent>;
-  deleteAgent: (id: string) => Promise<void>;
   regenerateToken: (agentId: string) => Promise<string>;
   revokeToken: (agentId: string) => Promise<void>;
   loadAgentStatistics: (agentId: string) => Promise<void>;
@@ -132,25 +131,6 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       set({
         isLoading: false,
         error: error.response?.data?.message || '更新Agent失败',
-      });
-      throw error;
-    }
-  },
-
-  // 删除Agent
-  deleteAgent: async (id: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      await AgentService.deleteAgent(id);
-      set((state) => ({
-        agents: state.agents.filter((a) => a.id !== id),
-        selectedAgents: state.selectedAgents.filter((aid) => aid !== id),
-        isLoading: false,
-      }));
-    } catch (error: any) {
-      set({
-        isLoading: false,
-        error: error.response?.data?.message || '删除Agent失败',
       });
       throw error;
     }

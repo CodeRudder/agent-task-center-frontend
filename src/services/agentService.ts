@@ -78,9 +78,6 @@ export class AgentService {
   /**
    * 删除Agent
    */
-  static async deleteAgent(id: string): Promise<void> {
-    await apiClient.delete(`/admin/agents/${id}`);
-  }
 
   /**
    * 重新生成Token

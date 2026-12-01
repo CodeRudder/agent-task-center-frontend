@@ -58,9 +58,6 @@ export const agentService = {
   },
 
   // 删除Agent
-  deleteAgent: async (id: string): Promise<void> => {
-    await api.delete(`/agents/${id}`);
-  },
 
   // V5 Token管理：生成/撤销（明文仅一次性下发，列表零明文/零哈希）
   issueApiToken: async (
