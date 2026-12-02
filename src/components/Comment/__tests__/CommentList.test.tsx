@@ -114,6 +114,26 @@ describe('CommentList 边界AC', () => {
     expect((ta as HTMLTextAreaElement).value).toBe('');
   });
 
+  it('should_submit_on_enter_without_shift_and_keep_newline_with_shift', async () => {
+    renderList();
+    const ta = screen.getByPlaceholderText(/Enter发送/);
+    fireEvent.change(ta, { target: { value: 'Enter发送的内容' } });
+    // Enter（无Shift）→提交
+    fireEvent.keyDown(ta, { key: 'Enter', shiftKey: false });
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    // Shift+Enter→换行不提交
+    fireEvent.change(ta, { target: { value: '第二行' } });
+    fireEvent.keyDown(ta, { key: 'Enter', shiftKey: true });
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('should_show_counter_in_count_max_format', () => {
+    renderList();
+    const ta = screen.getByPlaceholderText(/Enter发送/);
+    fireEvent.change(ta, { target: { value: '12345' } });
+    expect(screen.getByText(`5/${COMMENT_CONTENT_MAX}`)).toBeInTheDocument();
+  });
+
   it('should_refetch_with_page_number_when_pagination_changes', async () => {
     storeState.total = 45; // 3页
     renderList();

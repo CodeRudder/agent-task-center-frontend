@@ -50,6 +50,15 @@ export const renderContentWithMentions = (content: string): React.ReactNode => {
 };
 
 const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
+  // U6固化（设计冻结v1.5）：Enter发送/Shift+Enter换行；中文输入法组合期不触发（isComposing守卫）
+  const handleEnterSubmit = (onSubmit: () => void) => {
+    return (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' && !e.shiftKey && !(e.nativeEvent as any).isComposing) {
+        e.preventDefault();
+        onSubmit();
+      }
+    };
+  };
   const {
     comments,
     loading,
@@ -95,7 +104,10 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
       setNewComment('');
       message.success('评论成功');
     } catch (err) {
-      message.error('评论失败');
+      // D2口径：Toast直读后端error.message（details兜底），非泛文案
+      const serverMsg = (err as any)?.response?.data?.error?.message
+        ?? (err as any)?.response?.data?.message;
+      message.error(serverMsg || '评论失败');
     } finally {
       setSubmitting(false);
     }
@@ -119,7 +131,9 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
       setEditContent('');
       message.success('更新成功');
     } catch (err) {
-      message.error('更新失败');
+      const serverMsg = (err as any)?.response?.data?.error?.message
+        ?? (err as any)?.response?.data?.message;
+      message.error(serverMsg || '更新失败');
     } finally {
       setSubmitting(false);
     }
@@ -169,10 +183,11 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
         <Input.TextArea
           value={newComment}
           onChange={(e) => setNewComment(e.target.value)}
-          placeholder="写下你的评论...（支持 @提及）"
-          autoSize={{ minRows: 3, maxRows: 6 }}
+          onKeyDown={handleEnterSubmit(handleCreate)}
+          placeholder="写下你的评论...（Enter发送 / Shift+Enter换行，支持 @提及）"
+          autoSize={{ minRows: 2, maxRows: 8 }}
           maxLength={COMMENT_CONTENT_MAX}
-          showCount
+          showCount={{ formatter: ({ count }) => `${count}/${COMMENT_CONTENT_MAX}` }}
           style={{ marginBottom: 8 }}
         />
         <Button
@@ -245,9 +260,10 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
                       <Input.TextArea
                         value={editContent}
                         onChange={(e) => setEditContent(e.target.value)}
-                        autoSize={{ minRows: 2, maxRows: 4 }}
+                        onKeyDown={handleEnterSubmit(() => handleUpdate(comment.id))}
+                        autoSize={{ minRows: 2, maxRows: 8 }}
                         maxLength={COMMENT_CONTENT_MAX}
-                        showCount
+                        showCount={{ formatter: ({ count }) => `${count}/${COMMENT_CONTENT_MAX}` }}
                         style={{ marginBottom: 8 }}
                       />
                       <Button
