@@ -223,19 +223,31 @@ const TaskDetail: React.FC = () => {
           <Descriptions.Item label="更新时间">
             {formatDate(task.updatedAt)}
           </Descriptions.Item>
-          <Descriptions.Item label="负责人" span={2}>
-            {/* FE-02：assignments后端未实现（恒undefined），空值守卫防白屏（BUG-V107-FE-02） */}
-            {(task.assignments ?? []).length > 0 ? (
-              <Space>
-                {(task.assignments ?? []).map((assignment) => (
-                  <Tag key={assignment.agentId} icon={<Avatar size="small">{assignment.agentName[0]}</Avatar>}>
-                    {assignment.agentName} ({assignment.role})
-                  </Tag>
-                ))}
-              </Space>
-            ) : (
-              '未分配'
-            )}
+          <Descriptions.Item label="负责人（U1可内联改派）" span={2}>
+            {/* 契约核实（15:40架构师提示①）：PATCH面=task.assigneeId（后端Task实体列，UUID字符串）；
+                assignments=展示面派生数组（agentId/agentName/role），二者非同源不改名 */}
+            <InlineEditField
+              field="assigneeId"
+              value={task.assigneeId}
+              version={task.version}
+              onCommit={handleInlineCommit}
+              options={agentOptions}
+              renderDisplay={(v) => {
+                const agent = (agents ?? []).find((a) => a.id === v);
+                const assignment = (task.assignments ?? []).find((x) => x.agentName === agent?.name);
+                if (assignment) {
+                  return (
+                    <Space>
+                      <Tag icon={<Avatar size="small">{assignment.agentName[0]}</Avatar>}>
+                        {assignment.agentName} ({assignment.role})
+                      </Tag>
+                    </Space>
+                  );
+                }
+                return agent ? `${agent.name}` : v ? String(v) : '未分配';
+              }}
+            />
+            {/* FE-02：assignments数组守卫语义已并入上方renderDisplay（(task.assignments ?? [])） */}
           </Descriptions.Item>
         </Descriptions>
 
