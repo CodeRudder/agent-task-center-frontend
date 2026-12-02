@@ -1,0 +1,30 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage'] });
+const page = await browser.newPage();
+page.setDefaultTimeout(15000);
+let result;
+try {
+  await page.goto('http://127.0.0.1:3000/login', { waitUntil: 'networkidle' });
+  await page.fill('input[type="email"]', 'dev2-uie2e@example.com');
+  await page.fill('input[type="password"]', 'Dev2UiE2e123!');
+  await page.click('button:has-text("登录")');
+  await page.waitForTimeout(2500);
+  await page.goto('http://127.0.0.1:3000/tasks', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  const row = page.locator('tr', { hasText: 'FE批UI端到端验证任务' }).first();
+  page.on('pageerror', e => console.log('PAGEERROR:', String(e).slice(0, 160)));
+  await row.locator('button:has(svg.lucide-square-pen)').click();
+  await page.waitForTimeout(1500);
+  console.log('ROOT_LEN:', (await page.locator('body').first().innerText()).length);
+  const trigger = page.locator('button:has-text("选择目标状态")').first();
+  await trigger.click();
+  await page.waitForTimeout(600);
+  await page.locator('button:has-text("进行中")').first().click();
+  await page.waitForTimeout(3000);
+  const body = await page.locator('body').first().innerText();
+  const okToast = body.includes('状态已更新');
+  const verErr = body.includes('VERSION_MISSING') || body.includes('版本');
+  result = `H3: ${okToast && !verErr ? 'PASS' : 'FAIL'} — 状态已更新=${okToast} 版本错误=${verErr}`;
+} catch (e) { result = 'H3: FAIL — ' + String(e).slice(0, 120); }
+console.log(result);
+await browser.close();
