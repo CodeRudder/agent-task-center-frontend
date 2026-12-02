@@ -82,7 +82,8 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({ onClose }) => {
     setFiles(files.filter((_: any, i: number) => i !== index));
   };
 
-  const agentOptions = agents.map((agent) => ({
+  // FE-01c：agents配对错位时store可能给undefined，空数组兜底（见agentStore.loadAgents注）
+  const agentOptions = (agents ?? []).map((agent) => ({
     value: agent.id,
     label: agent.name,
   }));
