@@ -91,6 +91,7 @@ const TaskDetail: React.FC = () => {
     if (!task) return;
     try {
       await updateTask(String(task.id), { [field]: value, expectedVersion: version } as never);
+      await loadTask(); // 本地task useState与store分离，成功后重拉防UI陈旧（U1首跑发现）
     } catch {
       await reloadTask(String(task.id)); // 版本自愈：拉服务端最新版本，本地输入由InlineEditField保留
       throw new Error('inline-commit-failed');
