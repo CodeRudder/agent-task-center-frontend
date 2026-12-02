@@ -2,6 +2,8 @@
  * 主应用组件
  */
 import React, { Suspense } from 'react';
+import RouteSkeleton from '@/components/RouteSkeleton';
+import ChunkErrorBoundary from '@/components/ChunkErrorBoundary';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import LoginPage from '@/pages/LoginPage';
@@ -97,11 +99,8 @@ function App() {
         onRemove={() => {}}
       />
 
-      <Suspense fallback={
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-gray-500">加载中...</div>
-      </div>
-    }>
+      <ChunkErrorBoundary>
+    <Suspense fallback={<RouteSkeleton />}>
     <Routes>
         {/* 公共路由 */}
         <Route
@@ -194,6 +193,7 @@ function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
+    </ChunkErrorBoundary>
     </BrowserRouter>
   );
 }
