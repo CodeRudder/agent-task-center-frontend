@@ -54,9 +54,11 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       const response = await AgentService.getAgents(mergedParams);
 
       set({
-        agents: response.items,
+        // FE-01c(4)：配对错位时response为undefined（决策007矩阵），store层兜底空数组，
+        // 防御未来新增消费者（90b5361承诺的store coerce补齐）
+        agents: Array.isArray(response?.items) ? response.items : [],
         pagination: {
-          page: response.page,
+          page: response?.page ?? 1,
           // TD-005(B3)审计钉证：AgentListResponseDto分页字段=page/limit（无pageSize/totalPages）
           pageSize: response.limit,
           total: response.total,
