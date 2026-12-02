@@ -115,7 +115,9 @@ const TokenManagementPage: React.FC = () => {
     const agent = agents.find((a) => a.id === agentId);
     setIssuing(true);
     try {
-      const body = { expiresInDays, note: note || undefined };
+      // -1(永久)不得下发：后端校验仅收7/30/90（v1.0.6已实装，200包错/td005起真400）；
+      // 永久语义=省略expiresInDays（service层expiresAt:null），两代后端通用
+      const body = { expiresInDays: expiresInDays === -1 ? undefined : expiresInDays, note: note || undefined };
       // 已有Token走轮换端点，否则新建
       const issued = agent?.tokenKeyId
         ? await agentService.regenerateApiToken(agentId, body)
