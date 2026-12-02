@@ -25,6 +25,9 @@ import type { Task } from '@/types/task';
 import { mapLegacyStatus } from '../../types/task';
 import { formatDate, getPriorityColor } from '../../utils/storage';
 import CommentList from '../../components/Comment/CommentList';
+import InlineEditField from '../../components/Task/inline/InlineEditField';
+import { useTaskStore } from '@/stores/taskStore';
+import { useAgentStore } from '@/stores/agentStore';
 
 // V5终审3态：legacy值先归一
 const getStatusColor = (status: string): string => {
@@ -75,6 +78,27 @@ const TaskDetail: React.FC = () => {
       setLoading(false);
     }
   }, [id, navigate]);
+
+  const { updateTask, loadTask: reloadTask } = useTaskStore();
+  const { agents } = useAgentStore();
+  // U1（FE批线第8项，决策010可拆）：字段级内联提交——PATCH仅带目标字段+expectedVersion（D1）
+  // 409（VERSION_CONFLICT）由InlineEditField catch保留草稿（D3草稿区语义）；此处reload自愈版本
+  const handleInlineCommit = async (
+    field: 'title' | 'description' | 'priority' | 'progress' | 'dueDate' | 'assigneeId',
+    value: unknown,
+    version: number,
+  ) => {
+    if (!task) return;
+    try {
+      await updateTask(String(task.id), { [field]: value, expectedVersion: version } as never);
+    } catch {
+      await reloadTask(String(task.id)); // 版本自愈：拉服务端最新版本，本地输入由InlineEditField保留
+      throw new Error('inline-commit-failed');
+    }
+  };
+
+  const agentOptions = (agents ?? []).map((a) => ({ value: a.id, label: a.name }));
+
 
   useEffect(() => {
     loadTask();
@@ -128,7 +152,15 @@ const TaskDetail: React.FC = () => {
 
       <Card>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-          <h1>{task.title}</h1>
+          <h1>
+            <InlineEditField
+              field="title"
+              value={task.title}
+              version={task.version}
+              onCommit={handleInlineCommit}
+              renderDisplay={(v) => <span>{v}</span>}
+            />
+          </h1>
           <Space>
             <Button
               icon={<EditOutlined />}
@@ -153,15 +185,37 @@ const TaskDetail: React.FC = () => {
             </Tag>
           </Descriptions.Item>
           <Descriptions.Item label="优先级">
-            <Tag color={getPriorityColor(task.priority)}>
-              {task.priority}
-            </Tag>
+            <InlineEditField
+              field="priority"
+              value={task.priority}
+              version={task.version}
+              onCommit={handleInlineCommit}
+              options={[
+                { value: 'low', label: 'low' },
+                { value: 'medium', label: 'medium' },
+                { value: 'high', label: 'high' },
+                { value: 'urgent', label: 'urgent' },
+              ]}
+              renderDisplay={(v) => <Tag color={getPriorityColor(v as string)}>{v}</Tag>}
+            />
           </Descriptions.Item>
           <Descriptions.Item label="进度">
-            <Progress percent={task.progress} />
+            <InlineEditField
+              field="progress"
+              value={task.progress}
+              version={task.version}
+              onCommit={handleInlineCommit}
+              renderDisplay={(v) => <Progress percent={Number(v ?? 0)} style={{ width: 140 }} />}
+            />
           </Descriptions.Item>
           <Descriptions.Item label="截止日期">
-            {formatDate(task.dueDate)}
+            <InlineEditField
+              field="dueDate"
+              value={task.dueDate}
+              version={task.version}
+              onCommit={handleInlineCommit}
+              renderDisplay={(v) => formatDate(v as string)}
+            />
           </Descriptions.Item>
           <Descriptions.Item label="创建时间">
             {formatDate(task.createdAt)}
@@ -189,7 +243,16 @@ const TaskDetail: React.FC = () => {
 
         <div>
           <h3>任务描述</h3>
-          <p style={{ lineHeight: 1.8 }}>{task.description}</p>
+          <InlineEditField
+            field="description"
+            value={task.description}
+            version={task.version}
+            multiline
+            onCommit={handleInlineCommit}
+            renderDisplay={(v) => (
+              <p style={{ lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{v || '（空，点击添加描述）'}</p>
+            )}
+          />
         </div>
 
         <Divider />
