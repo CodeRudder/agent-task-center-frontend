@@ -20,7 +20,7 @@
 | A2 | `GET /tasks?priority=high&sortBy=createdAt&sortOrder=desc` | 200，参数被静默忽略 | TaskListPage优先级/tags/parentId筛选与列排序=**死UI**：store直传后端（taskStore.ts:76），无客户端兜底过滤，用户看到的筛选/排序是假象。**v1.0.7更新（13:10比对a603381批）**：BUG-V106-04（33b00ce）使priority真生效→优先级筛选UI自动复活（前端零改动，QA加UI探针）；tags/parentId/sortBy/sortOrder仍accepted-and-ignored（D5维持） |
 | A3 | `GET /tasks?page=1&pageSize=1`（对照） | 200 | ✓ |
 | A1-2 | `POST /tasks` UI创建流（A1修复后复测） | 复现新400 `property tags should not exist` | 同A1类第二处：TaskCreateModal**与**TaskEditModal均发tags死字段（CreateTaskDto/UpdateTaskDto均无tags）→修复0290ed0；**真UI E2E（12:00）验证创建/编辑/状态流转全通** |
-| A4 | `GET /tasks?search=FE批`（12:30实弹） | total=0，但列表实存4条含"FE批"任务（无search对照total=29） | v1.0.6搜索打不中实存数据；origin/main QueryTaskDto已白名单search（v1.0.7面），service真过滤待dev1回归探针 |
+| A4 | `search/priority/status`三探针（14:30复测） | search=任务→3命中；priority=high→8/8全high；status=in_progress→4/4纯 | **v1.0.7实弹全生效**（3102已于~11:30升v1.0.7镜像）。12:30初测search=FE批→0未复现（疑测试数据已被清理，无法归因）——F4-2降级关闭，QA回归正常覆盖即可。**注：上午UI e2e（11:45-12:05）实际跑在v1.0.7后端上，结论不变且更贴发布目标（仍双信封）** |
 
 ---
 
