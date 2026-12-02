@@ -15,12 +15,12 @@ export interface CommentListProps {
 }
 
 /**
- * 评论内容长度上限。
- * 口径对齐 backend comment.dto.ts @MaxLength(2000)（v1.0.6 QA已签）。
- * 注：PM四点立场中"501字符边界"与后端2000不一致，待09:30评审会裁决；
- * 冻结若定为500，仅需改此常量（单一事实源）。
+ * 评论内容长度上限=500（09:30评审会第6项落锤：评论500上限，PRD口径为准）。
+ * 单一事实源：前端TextArea maxLength/校验守卫/测试断言均引用此常量。
+ * 注：后端comment.dto.ts现为@MaxLength(2000)——PRD收敛后由dev1随v1.0.8对齐，
+ * 前端500严于后端2000，用户无功能损失（超500前端即拦，不产生400）。
  */
-export const COMMENT_CONTENT_MAX = 2000;
+export const COMMENT_CONTENT_MAX = 500;
 
 /** 分页大小：与comment.service.getComments默认limit=20严格一致（§V5.7 page/pageSize契约） */
 export const COMMENT_PAGE_SIZE = 20;
