@@ -49,7 +49,8 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({ onClose }) => {
         priority: formData.priority,
         assigneeId: formData.assigneeId || undefined,
         dueDate: formData.dueDate || undefined,
-        tags: formData.tags,
+        // tags死字段已删除（A1-2，同A1类）：CreateTaskDto白名单无tags（10:52实弹400
+        // "property tags should not exist"）；标签UI暂留待F3裁决（§输入误导性后续统一处理）
         // attachments死字段已删除：CreateTaskDto白名单无此字段，全局forbidNonWhitelisted下发400
         // （docs/impact/v107-frontend-impact.md A1实弹钉证）；附件上传实现时需后端先行扩DTO
       });

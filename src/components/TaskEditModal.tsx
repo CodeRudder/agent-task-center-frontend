@@ -93,9 +93,9 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         priority: formData.priority,
         assigneeId: formData.assigneeId || undefined,
         dueDate: formData.dueDate || undefined,
-        tags: formData.tags,
         // 乐观锁（§3）：携带打开弹窗时的版本号
         expectedVersion: currentTask.version,
+        // tags死字段已删除（A1-2）：UpdateTaskDto白名单无tags（同CreateTaskDto，10:52实弹400）
       });
 
       showToast('任务更新成功', 'success');
