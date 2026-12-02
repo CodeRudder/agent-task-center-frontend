@@ -191,7 +191,8 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
     setFiles(files.filter((_: any, i: number) => i !== index));
   };
 
-  const agentOptions = agents.map((agent) => ({
+  // FE-01c同款：agents配对错位时store可能给undefined（见agentStore.loadAgents注），空数组兜底
+  const agentOptions = (agents ?? []).map((agent) => ({
     value: agent.id,
     label: agent.name,
   }));
