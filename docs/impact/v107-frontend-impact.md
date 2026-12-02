@@ -19,6 +19,17 @@
 | A1 | `POST /tasks` 带TaskCreateModal真实负载（含 `attachments: []`） | **400** `property attachments should not exist` | P1：CreateTaskDto无attachments字段 + 全局forbidNonWhitelisted → **UI「新建任务」按钮当前100%失败**（TaskCreateModal.tsx:44-54） |
 | A2 | `GET /tasks?priority=high&sortBy=createdAt&sortOrder=desc` | 200，参数被静默忽略 | TaskListPage优先级/tags/parentId筛选与列排序=**死UI**：store直传后端（taskStore.ts:76），无客户端兜底过滤，用户看到的筛选/排序是假象 |
 | A3 | `GET /tasks?page=1&pageSize=1`（对照） | 200 | ✓ |
+| A1-2 | `POST /tasks` UI创建流（A1修复后复测） | 复现新400 `property tags should not exist` | 同A1类第二处：TaskCreateModal**与**TaskEditModal均发tags死字段（CreateTaskDto/UpdateTaskDto均无tags）→修复0290ed0；**真UI E2E（12:00）验证创建/编辑/状态流转全通** |
+| A4 | `GET /tasks?search=FE批`（12:30实弹） | total=0，但列表实存4条含"FE批"任务（无search对照total=29） | v1.0.6搜索打不中实存数据；origin/main QueryTaskDto已白名单search（v1.0.7面），service真过滤待dev1回归探针 |
+
+---
+
+## A2节 UI端到端补充（12:00，真浏览器headless Chrome + playwright，前端main@3e80686配对3102 v1.0.6口径）
+
+| 项 | 结果 | 说明 |
+|----|------|------|
+| LOGIN / H1 UI创建任务 / FE-02详情未分配 / H3状态流转×2轮 / 评论500计数 / U6 Enter发送 / FE-01 agents页 | **7项全PASS** | H3走TaskEditModal状态流转Select（§4唯一入口），"状态已更新"无VERSION_MISSING |
+| FE-01c兜底四层（90b5361/0290ed0/e406f31/d65170c/93e40d0） | main全绿244/244 | store侧coerce+两弹窗agents??[]+tags??[]；误配对事故面=空数组降级（决策007矩阵v1.1已收） |
 
 ---
 
