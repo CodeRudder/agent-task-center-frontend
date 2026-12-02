@@ -51,7 +51,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         priority: currentTask.priority,
         assigneeId: currentTask.assigneeId || '',
         dueDate: currentTask.dueDate || '',
-        tags: currentTask.tags,
+        tags: currentTask.tags ?? [], // FE-01c(3)：v1.0.6后端任务无tags字段，undefined会让.length/.map白屏
       });
     }
   }, [currentTask, taskId]);
