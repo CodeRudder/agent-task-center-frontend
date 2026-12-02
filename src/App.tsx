@@ -1,17 +1,19 @@
 /**
  * 主应用组件
  */
-import React from 'react';
+import React, { Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import LoginPage from '@/pages/LoginPage';
-import Dashboard from '@/pages/Dashboard';
-import TokenManagementPage from '@/pages/TokenManagement';
-import TaskListPage from '@/pages/TaskListPage';
-import TaskDetailPage from '@/pages/TaskDetail';
-import TaskTemplates from '@/pages/TaskTemplates';
-import UserManagementPage from '@/pages/user/UserManagementPage';
-import AgentLoadSummary from '@/pages/AgentLoadSummary';
+// P-1路由级代码分割（docs/ops/f3f4-dead-code-inventory.md）：业务页lazy拆chunk，
+// 登录页保留同步导入保首屏；Layout为壳组件不拆
+const Dashboard = React.lazy(() => import('@/pages/Dashboard'));
+const TokenManagementPage = React.lazy(() => import('@/pages/TokenManagement'));
+const TaskListPage = React.lazy(() => import('@/pages/TaskListPage'));
+const TaskDetailPage = React.lazy(() => import('@/pages/TaskDetail'));
+const TaskTemplates = React.lazy(() => import('@/pages/TaskTemplates'));
+const UserManagementPage = React.lazy(() => import('@/pages/user/UserManagementPage'));
+const AgentLoadSummary = React.lazy(() => import('@/pages/AgentLoadSummary'));
 import ToastContainer from '@/components/Toast';
 import Layout from '@/components/Layout';
 
@@ -95,7 +97,12 @@ function App() {
         onRemove={() => {}}
       />
 
-      <Routes>
+      <Suspense fallback={
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-gray-500">加载中...</div>
+      </div>
+    }>
+    <Routes>
         {/* 公共路由 */}
         <Route
           path="/login"
@@ -186,6 +193,7 @@ function App() {
         {/* 默认重定向 */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+    </Suspense>
     </BrowserRouter>
   );
 }
