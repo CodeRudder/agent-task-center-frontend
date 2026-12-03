@@ -80,7 +80,16 @@ const TaskDetail: React.FC = () => {
   }, [id, navigate]);
 
   const { updateTask, loadTask: reloadTask } = useTaskStore();
-  const { agents } = useAgentStore();
+  const { assigneeOptions, loadAssigneeOptions } = useAgentStore();
+
+  // 自愈加载（v1.0.9 C-4成对）：直开详情URL时独立拉负责人选项（原agents依赖列表页预热遗留面）
+  useEffect(() => {
+    if (assigneeOptions.length === 0) {
+      loadAssigneeOptions().catch(() => {
+        /* 降级空选项不白屏 */
+      });
+    }
+  }, [assigneeOptions.length, loadAssigneeOptions]);
   // U1（FE批线第8项，决策010可拆）：字段级内联提交——PATCH仅带目标字段+expectedVersion（D1）
   // 409（VERSION_CONFLICT）由InlineEditField catch保留草稿（D3草稿区语义）；此处reload自愈版本
   const handleInlineCommit = async (
@@ -98,7 +107,7 @@ const TaskDetail: React.FC = () => {
     }
   };
 
-  const agentOptions = (agents ?? []).map((a) => ({ value: a.id, label: a.name }));
+  const agentOptions = (assigneeOptions ?? []).map((a) => ({ value: a.id, label: a.name }));
 
 
   useEffect(() => {
@@ -234,7 +243,7 @@ const TaskDetail: React.FC = () => {
               onCommit={handleInlineCommit}
               options={agentOptions}
               renderDisplay={(v) => {
-                const agent = (agents ?? []).find((a) => a.id === v);
+                const agent = (assigneeOptions ?? []).find((a) => a.id === v);
                 const assignment = (task.assignments ?? []).find((x) => x.agentName === agent?.name);
                 if (assignment) {
                   return (

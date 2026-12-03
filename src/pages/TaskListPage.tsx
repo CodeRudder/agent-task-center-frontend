@@ -46,7 +46,7 @@ const TaskListPage: React.FC = () => {
     setSorting,
   } = useTaskStore();
 
-  const { loadAgents } = useAgentStore();
+  const { loadAssigneeOptions } = useAgentStore();
 
 
   useEffect(() => {
@@ -55,7 +55,7 @@ const TaskListPage: React.FC = () => {
       try {
         await loadTasks();
         
-        await loadAgents();
+        await loadAssigneeOptions();
         
       } catch (error) {
         console.error('🔍 useEffect错误:', error);

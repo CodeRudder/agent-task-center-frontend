@@ -245,3 +245,14 @@ export interface TaskAcceptance {
   acceptedAt?: string;
   rejectedAt?: string;
 }
+
+/**
+ * 负责人下拉选项（v1.0.9 C-4成对修复：GET /tasks/assignee-options最小投影）
+ * 契约：登录可读（无@Roles）、纯数组无分页信封、仅active agent、不含token/密钥类字段
+ * （dev1方案①形态锁定：仅id/name/status三字段——FE下拉消费id+name，status留余量）
+ */
+export interface AgentAssigneeOption {
+  id: string;
+  name: string;
+  status: string;
+}

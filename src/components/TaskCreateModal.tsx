@@ -18,7 +18,16 @@ interface TaskCreateModalProps {
 
 const TaskCreateModal: React.FC<TaskCreateModalProps> = ({ onClose }) => {
   const { createTask, isLoading } = useTaskStore();
-  const { agents } = useAgentStore();
+  const { assigneeOptions, loadAssigneeOptions } = useAgentStore();
+
+  // 自愈加载（v1.0.9 C-4成对）：弹窗挂载即拉负责人选项，不依赖列表页预热（直开场景兜底）
+  useEffect(() => {
+    if (assigneeOptions.length === 0) {
+      loadAssigneeOptions().catch(() => {
+        /* 错误已入store.error，下拉降级为空选项不白屏 */
+      });
+    }
+  }, [assigneeOptions.length, loadAssigneeOptions]);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -85,8 +94,8 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({ onClose }) => {
     setFiles(files.filter((_: any, i: number) => i !== index));
   };
 
-  // FE-01c：agents配对错位时store可能给undefined，空数组兜底（见agentStore.loadAgents注）
-  const agentOptions = (agents ?? []).map((agent) => ({
+  // assignee-options投影（v1.0.9）：仅id/name消费，status留余量
+  const agentOptions = (assigneeOptions ?? []).map((agent) => ({
     value: agent.id,
     label: agent.name,
   }));
