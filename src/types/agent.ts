@@ -55,15 +55,6 @@ export interface Agent {
   tags: string[];
 }
 
-export interface AgentStatistics {
-  currentTasks: number;
-  maxTasks: number;
-  loadRate: number;
-  totalTasks: number;
-  completionRate: number;
-  averageDuration: number;
-}
-
 // V5.2 P0: Agent能力标签
 export interface AgentCapability {
   id: string;

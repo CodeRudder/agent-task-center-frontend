@@ -55,35 +55,6 @@ export const agentService = {
     return Array.isArray(items) ? (items as Agent[]) : [];
   },
 
-  // 获取Agent详情
-  getAgent: async (id: string): Promise<Agent> => {
-    const response = await api.get(`/agents/${id}`);
-    const inner = unwrapEnvelopeDeep(response.data);
-    // FE-01：无有效载荷时抛可读错误（调用方catch展示），避免undefined字段级联崩溃
-    if (!inner || typeof inner !== 'object') {
-      throw new Error('Agent详情数据为空，请稍后重试');
-    }
-    return inner as Agent;
-  },
-
-  // 创建Agent
-  createAgent: async (data: {
-    name: string;
-    type: string;
-    description?: string;
-    capabilities: string[];
-    maxConcurrentTasks: number;
-  }): Promise<Agent> => {
-    const response = await api.post('/agents', data);
-    return response.data.data;
-  },
-
-  // 更新Agent
-  updateAgent: async (id: string, data: Partial<Agent>): Promise<Agent> => {
-    const response = await api.patch(`/agents/${id}`, data);
-    return response.data.data;
-  },
-
   // 删除Agent
 
   // V5 Token管理：生成/撤销（明文仅一次性下发，列表零明文/零哈希）
