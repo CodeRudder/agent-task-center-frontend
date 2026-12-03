@@ -45,7 +45,7 @@ vi.mock('@/stores/taskStore', () => ({
 }));
 
 vi.mock('@/stores/agentStore', () => ({
-  useAgentStore: () => ({ agents: [] }),
+  useAgentStore: () => ({ assigneeOptions: [], loadAssigneeOptions: vi.fn(async () => {}) }),
 }));
 
 describe('TaskEditModal - should_guard_edit_payload_per_v5_contract', () => {

@@ -8,6 +8,7 @@ import {
   TaskFilters,
   TaskSorting,
   UpdateTaskStatusRequest,
+  AgentAssigneeOption,
 } from '@/types/task';
 
 export class TaskService {
@@ -78,6 +79,19 @@ export class TaskService {
   ): Promise<Task> {
     const response = await apiClient.patch(`/tasks/${taskId}/status`, data);
     return unwrapEnvelope<Task>(response.data);
+  }
+
+  /**
+   * 负责人下拉选项（v1.0.9 C-4成对修复，dev1方案①）
+   * - 登录可读（无@Roles），普通用户建/编辑任务流的数据源
+   * - 纯数组{id,name,status}[]无分页信封（QA/PM契约锁定）；单层unwrap防漂移
+   * - 成对序：本端点FE切换落地后，dev1才对/admin/agents全量补@Roles（不切换不收紧）
+   */
+  static async getAssigneeOptions(): Promise<AgentAssigneeOption[]> {
+    const response = await apiClient.get('/tasks/assignee-options');
+    const payload = unwrapEnvelope<AgentAssigneeOption[]>(response.data);
+    // E2同款coerce：非数组形态→空数组（下拉降级不白屏）
+    return Array.isArray(payload) ? payload : [];
   }
 }
 

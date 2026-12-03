@@ -45,7 +45,10 @@ vi.mock('@/stores/taskStore', () => ({
 }));
 
 vi.mock('@/stores/agentStore', () => ({
-  useAgentStore: () => ({ agents: [{ id: VALID_UUID, name: '探针Agent' }] }),
+  useAgentStore: () => ({
+    assigneeOptions: [{ id: VALID_UUID, name: '探针Agent', status: 'online' }],
+    loadAssigneeOptions: vi.fn(async () => {}),
+  }),
 }));
 
 const renderAndSubmit = async () => {

@@ -1,76 +1,52 @@
 /**
  * Agent状态管理
+ * v1.0.9 C-4成对修复（012§八）：下拉数据源切换 /tasks/assignee-options（登录可读）；
+ * /admin/agents列表线（loadAgents/filters/pagination）随FE切换退役——dev1收紧@Roles后
+ * 普通用户任务流不再有任何admin命名空间依赖（不切换不收紧硬约束的FE侧完成态）。
  */
 import { create } from 'zustand';
-import { Agent, AgentStatistics, PaginatedResponse, FilterParams, PaginationParams } from '@/types';
+import { Agent, AgentStatistics } from '@/types';
+import { AgentAssigneeOption } from '@/types/task';
+import TaskService from '@/services/taskService';
 import AgentService from '@/services/agentService';
 
 interface AgentState {
   // 状态
-  agents: Agent[];
+  assigneeOptions: AgentAssigneeOption[];
   currentAgent: Agent | null;
   agentStatistics: AgentStatistics | null;
   isLoading: boolean;
   error: string | null;
-  pagination: {
-    page: number;
-    pageSize: number;
-    total: number;
-    totalPages: number;
-  };
-  filters: FilterParams;
 
   // Actions
-  loadAgents: (params?: PaginationParams & FilterParams) => Promise<void>;
+  loadAssigneeOptions: () => Promise<void>;
   loadAgent: (id: string) => Promise<void>;
   createAgent: (data: Partial<Agent>) => Promise<Agent>;
   updateAgent: (id: string, data: Partial<Agent>) => Promise<Agent>;
   loadAgentStatistics: (agentId: string) => Promise<void>;
-  setFilters: (filters: FilterParams) => void;
   clearError: () => void;
+  verifyAgentToken: () => Promise<unknown>;
 }
 
-export const useAgentStore = create<AgentState>((set, get) => ({
+export const useAgentStore = create<AgentState>((set) => ({
   // 初始状态
-  agents: [],
+  assigneeOptions: [],
   currentAgent: null,
   agentStatistics: null,
   isLoading: false,
   error: null,
-  pagination: {
-    page: 1,
-    pageSize: 20,
-    total: 0,
-    totalPages: 0,
-  },
-  filters: {},
 
-  // 加载Agent列表
-  loadAgents: async (params = {}) => {
+  // 负责人下拉选项（v1.0.9 C-4成对：GET /tasks/assignee-options，登录可读，普通用户任务流数据源）
+  loadAssigneeOptions: async () => {
     set({ isLoading: true, error: null });
     try {
-      const mergedParams = { ...get().filters, ...params };
-      // TD-005(B3)：类型随AgentListResponseDto真形（items/total/page/limit），不再借PaginatedResponse谎型
-      const response = await AgentService.getAgents(mergedParams);
-
-      set({
-        // FE-01c(4)：配对错位时response为undefined（决策007矩阵），store层兜底空数组，
-        // 防御未来新增消费者（90b5361承诺的store coerce补齐）
-        agents: Array.isArray(response?.items) ? response.items : [],
-        pagination: {
-          page: response?.page ?? 1,
-          // TD-005(B3)审计钉证：AgentListResponseDto分页字段=page/limit（无pageSize/totalPages）
-          pageSize: response.limit,
-          total: response.total,
-          totalPages: response.limit > 0 ? Math.ceil(response.total / response.limit) : 1,
-        },
-        filters: mergedParams,
-        isLoading: false,
-      });
+      const options = await TaskService.getAssigneeOptions();
+      // coerce：服务层已兜底数组，store层双保险（E2同款纪律）
+      set({ assigneeOptions: Array.isArray(options) ? options : [], isLoading: false });
     } catch (error: any) {
       set({
         isLoading: false,
-        error: error.response?.data?.message || '加载Agent列表失败',
+        error: error.response?.data?.message || '加载负责人选项失败',
       });
       throw error;
     }
@@ -99,10 +75,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const agent = await AgentService.createAgent(data);
-      set((state) => ({
-        agents: [agent, ...state.agents],
-        isLoading: false,
-      }));
+      set({ isLoading: false });
       return agent;
     } catch (error: any) {
       set({
@@ -118,11 +91,10 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const agent = await AgentService.updateAgent(id, data);
-      set((state) => ({
-        agents: state.agents.map((a) => (a.id === id ? agent : a)),
-        currentAgent: state.currentAgent?.id === id ? agent : state.currentAgent,
+      set({
+        currentAgent: agent,
         isLoading: false,
-      }));
+      });
       return agent;
     } catch (error: any) {
       set({
@@ -149,11 +121,6 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       });
       throw error;
     }
-  },
-
-  // 设置筛选条件
-  setFilters: (filters: FilterParams) => {
-    set({ filters });
   },
 
   // 清除错误
