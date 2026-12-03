@@ -2,6 +2,7 @@
  * 任务创建模态框组件
  */
 import React, { useState, useEffect } from 'react';
+import { isValidUuid } from '@/utils/uuid';
 import { useTaskStore } from '@/stores/taskStore';
 import { useAgentStore } from '@/stores/agentStore';
 import { Button } from '@/components/Button';
@@ -47,7 +48,8 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({ onClose }) => {
         description: formData.description,
         status: formData.status,
         priority: formData.priority,
-        assigneeId: formData.assigneeId || undefined,
+        // E2守卫：非法assigneeId省键提交（create下拉源为合法UUID，防御性口径统一）
+        assigneeId: isValidUuid(formData.assigneeId) ? formData.assigneeId : undefined,
         dueDate: formData.dueDate || undefined,
         // tags死字段已删除（A1-2，同A1类）：CreateTaskDto白名单无tags（10:52实弹400
         // "property tags should not exist"）；标签UI暂留待F3裁决（§输入误导性后续统一处理）

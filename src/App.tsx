@@ -6,6 +6,7 @@ import RouteSkeleton from '@/components/RouteSkeleton';
 import ChunkErrorBoundary from '@/components/ChunkErrorBoundary';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
+import AdminRoute from '@/components/AdminRoute';
 import LoginPage from '@/pages/LoginPage';
 // P-1路由级代码分割（docs/ops/f3f4-dead-code-inventory.md）：业务页lazy拆chunk，
 // 登录页保留同步导入保首屏；Layout为壳组件不拆
@@ -135,7 +136,9 @@ function App() {
           path="/tokens"
           element={
             <ProtectedRoute>
-              <TokenManagementPage />
+              <AdminRoute>
+                <TokenManagementPage />
+              </AdminRoute>
             </ProtectedRoute>
           }
         />
@@ -174,7 +177,9 @@ function App() {
           path="/agents"
           element={
             <ProtectedRoute>
-              <AgentLoadSummary />
+              <AdminRoute>
+                <AgentLoadSummary />
+              </AdminRoute>
             </ProtectedRoute>
           }
         />

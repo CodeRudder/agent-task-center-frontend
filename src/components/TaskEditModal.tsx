@@ -2,6 +2,7 @@
  * 任务编辑模态框组件
  */
 import React, { useState, useEffect } from 'react';
+import { isValidUuid } from '@/utils/uuid';
 import { useTaskStore } from '@/stores/taskStore';
 import { useAgentStore } from '@/stores/agentStore';
 import { Button } from '@/components/Button';
@@ -49,7 +50,8 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         description: currentTask.description,
         progress: currentTask.progress ?? 0,
         priority: currentTask.priority,
-        assigneeId: currentTask.assigneeId || '',
+        // E2守卫（V108-05 FE半边）：legacy非UUID assigneeId（历史JWT sub）不入表单，按未分配处理
+        assigneeId: isValidUuid(currentTask.assigneeId) ? currentTask.assigneeId : '',
         dueDate: currentTask.dueDate || '',
         tags: currentTask.tags ?? [], // FE-01c(3)：v1.0.6后端任务无tags字段，undefined会让.length/.map白屏
       });
@@ -91,7 +93,8 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         description: formData.description,
         progress: formData.progress,
         priority: formData.priority,
-        assigneeId: formData.assigneeId || undefined,
+        // E2守卫：非法assigneeId省键提交（=不改动负责人），合法UUID/空才进payload
+        assigneeId: isValidUuid(formData.assigneeId) ? formData.assigneeId : undefined,
         dueDate: formData.dueDate || undefined,
         // 乐观锁（§3）：携带打开弹窗时的版本号
         expectedVersion: currentTask.version,

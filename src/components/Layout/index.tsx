@@ -10,6 +10,8 @@ import {
   SearchOutlined, KeyOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
+import { filterMenuByRole } from '@/utils/menu';
+import { UserRole } from '@/types/auth';
 import GlobalSearchBox from '@/components/GlobalSearchBox';
 
 const { Header, Content } = AntLayout;
@@ -18,6 +20,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuthStore();
+  const isAdminUser = user?.role === UserRole.ADMIN;
   const [searchVisible, setSearchVisible] = useState(false);
 
   // Debug: 监控searchVisible状态变化
@@ -52,6 +55,9 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       label: '设置',
     },
   ];
+
+  // 角色过滤（v1.0.9）：/agents、/tokens 仅管理员可见（与AdminRoute同源清单）
+  const visibleMenuItems = filterMenuByRole(menuItems, isAdminUser);
 
   // 处理菜单点击
   const handleMenuClick = ({ key }: { key: string }) => {
@@ -139,7 +145,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         <Menu
           mode="horizontal"
           selectedKeys={[location.pathname]}
-          items={menuItems}
+          items={visibleMenuItems}
           onClick={handleMenuClick}
           style={{
             flex: 1,
