@@ -5,7 +5,6 @@ import apiClient from './api';
 import { unwrapEnvelope } from '@/types/api';
 import {
   Agent,
-  AgentStatistics,
   PaginatedResponse,
   FilterParams,
   PaginationParams,
@@ -43,41 +42,6 @@ export class AgentService {
     // 单次unwrapEnvelope即得载荷（双层双unwrap旧态随TD-005 A件废止）
     const response = await apiClient.get('/agents', { params });
     return unwrapEnvelope<PaginatedResponse<ExtendedAgent>>(response.data);
-  }
-
-  /**
-   * 获取Agent详情
-   */
-  static async getAgent(id: string): Promise<Agent> {
-    const response = await apiClient.get(`/admin/agents/${id}`);
-    return response.data;
-  }
-
-
-  /**
-   * 创建Agent
-   */
-  static async createAgent(data: Partial<Agent>): Promise<Agent> {
-    const response = await apiClient.post('/admin/agents', data);
-    return response.data;
-  }
-
-  /**
-   * 更新Agent
-   */
-  static async updateAgent(id: string, data: Partial<Agent>): Promise<Agent> {
-    const response = await apiClient.put(`/admin/agents/${id}`, data);
-    return response.data;
-  }
-
-
-
-  /**
-   * 获取Agent统计信息
-   */
-  static async getAgentStatistics(agentId: string): Promise<AgentStatistics> {
-    const response = await apiClient.get(`/admin/agents/${agentId}/statistics`);
-    return response.data;
   }
 
   // ============ V5.2 P0 新增API ============
