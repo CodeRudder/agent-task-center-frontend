@@ -59,13 +59,20 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         description: currentTask.description,
         progress: currentTask.progress ?? 0,
         priority: currentTask.priority,
-        // E2守卫（V108-05 FE半边）：legacy非UUID assigneeId（历史JWT sub）不入表单，按未分配处理
-        assigneeId: isValidUuid(currentTask.assigneeId) ? currentTask.assigneeId : '',
+        // E2守卫（V108-05 FE半边，rc3升级）：语法合法∪名单成员双闸——legacy JWT sub可呈UUID形态
+        // 但FK无主（QA rc2实证a0000000-…-0001→PATCH 400），FE无FK探测能力则以assignee-options
+        // 成员性兜底；名单未载入时保持原值（挂载自愈加载到达后本effect重归一化）
+        assigneeId:
+          isValidUuid(currentTask.assigneeId) &&
+          (assigneeOptions.length === 0 ||
+            assigneeOptions.some((o) => o.id === currentTask.assigneeId))
+            ? currentTask.assigneeId
+            : '',
         dueDate: currentTask.dueDate || '',
         tags: currentTask.tags ?? [], // FE-01c(3)：v1.0.6后端任务无tags字段，undefined会让.length/.map白屏
       });
     }
-  }, [currentTask, taskId]);
+  }, [currentTask, taskId, assigneeOptions]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,8 +109,15 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         description: formData.description,
         progress: formData.progress,
         priority: formData.priority,
-        // E2守卫：非法assigneeId省键提交（=不改动负责人），合法UUID/空才进payload
-        assigneeId: isValidUuid(formData.assigneeId) ? formData.assigneeId : undefined,
+        // E2守卫（rc3升级）：非法assigneeId省键提交；名单已载入时非成员id（FK无主防
+        // 载入竞态漏网）同样省键——省键=不改动负责人，DB侧原值保留零丢失
+        assigneeId:
+          assigneeOptions.length > 0 &&
+          !assigneeOptions.some((o) => o.id === formData.assigneeId)
+            ? undefined
+            : isValidUuid(formData.assigneeId)
+              ? formData.assigneeId
+              : undefined,
         dueDate: formData.dueDate || undefined,
         // 乐观锁（§3）：携带打开弹窗时的版本号
         expectedVersion: currentTask.version,
