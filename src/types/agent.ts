@@ -123,7 +123,8 @@ export interface ExtendedAgent extends Agent {
   maxConcurrentTasks: number;
   loadPercentage: number;
   capabilities: string[];
-  performanceScore: number;
+  // BUG-V109-01根因面: API实际不返回此字段(可缺省)——类型不得说谎(TD-005同款纪律), FE渲染侧已守卫降级
+  performanceScore?: number;
   profileImage?: string;
 }
 

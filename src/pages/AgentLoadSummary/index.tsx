@@ -163,9 +163,11 @@ const AgentLoadSummary: React.FC = () => {
       key: 'performanceScore',
       sorter: (a: ExtendedAgent, b: ExtendedAgent) => 
         (a.performanceScore || 0) - (b.performanceScore || 0),
-      render: (score: number) => (
-        <span style={{ fontWeight: 600, color: score >= 4.0 ? '#52c41a' : '#faad14' }}>
-          {score.toFixed(1)}
+      // BUG-V109-01(QA rc2红项): API不返回performanceScore时score=undefined→toFixed崩页
+      // (ErrorBoundary兜底接住)；守卫渲染"—"降级，排序已有||0兜底
+      render: (score?: number) => (
+        <span style={{ fontWeight: 600, color: (score ?? 0) >= 4.0 ? '#52c41a' : '#faad14' }}>
+          {score == null ? '—' : score.toFixed(1)}
         </span>
       ),
     },
