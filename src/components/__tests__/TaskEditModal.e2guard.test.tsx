@@ -48,7 +48,8 @@ vi.mock('@/stores/taskStore', () => ({
 
 // 稳定引用：useAgentStore每次调用返回同一数组（模拟zustand ref稳定性）——
 // 内联字面量会在每次渲染新建数组，使useEffect的assigneeOptions引用dep无限重渲（OOM根因）
-const MOCK_OPTIONS = [{ id: VALID_UUID, name: '探针Agent', status: 'online' }];
+// H4归一：status大写'ONLINE'对齐后端DTO/DB契约（BUG-V4-01；chore/hygiene-status-h4 §8解冲规则PM批准）
+const MOCK_OPTIONS = [{ id: VALID_UUID, name: '探针Agent', status: 'ONLINE' }];
 vi.mock('@/stores/agentStore', () => ({
   useAgentStore: () => ({
     assigneeOptions: MOCK_OPTIONS,
