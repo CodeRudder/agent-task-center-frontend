@@ -21,9 +21,9 @@ server {
         add_header Cache-Control "public, immutable";
     }
 
-    # API proxy - TEST environment (add /v1 prefix for backend API)
+    # API proxy — upstream由构建/运行时BACKEND_UPSTREAM注入(test默认/prod构建用--build-arg)
     location /api/ {
-        proxy_pass http://agent-task-backend-test:3000;
+        proxy_pass http://${BACKEND_UPSTREAM}:3000;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
