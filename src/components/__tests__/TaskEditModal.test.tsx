@@ -44,8 +44,10 @@ vi.mock('@/stores/taskStore', () => ({
   }),
 }));
 
+const EMPTY_OPTIONS: { id: string; name: string; status: string }[] = [];
 vi.mock('@/stores/agentStore', () => ({
-  useAgentStore: () => ({ assigneeOptions: [], loadAssigneeOptions: vi.fn(async () => {}) }),
+  // 稳定引用（模拟zustand ref稳定性）：内联[]每次渲染新建→useEffect数组dep无限重渲（OOM根因）
+  useAgentStore: () => ({ assigneeOptions: EMPTY_OPTIONS, loadAssigneeOptions: vi.fn(async () => {}) }),
 }));
 
 describe('TaskEditModal - should_guard_edit_payload_per_v5_contract', () => {

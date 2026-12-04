@@ -13,6 +13,8 @@ global.ResizeObserver = global.ResizeObserverStub = ResizeObserverStub as any;
 
 const VALID_UUID = 'a1b2c3d4-e5f6-4789-9abc-def012345678';
 const LEGACY_SUB = 'auth0|123456789';
+// V108-05残余形态（QA rc2实证）：UUID语法合法但FK无主（不在assignee-options名单）
+const GHOST_UUID = 'a0000000-0000-0000-0000-000000000001';
 
 const makeTask = (assigneeId?: string): Task => ({
   id: 't-e2',
@@ -44,9 +46,12 @@ vi.mock('@/stores/taskStore', () => ({
   }),
 }));
 
+// 稳定引用：useAgentStore每次调用返回同一数组（模拟zustand ref稳定性）——
+// 内联字面量会在每次渲染新建数组，使useEffect的assigneeOptions引用dep无限重渲（OOM根因）
+const MOCK_OPTIONS = [{ id: VALID_UUID, name: '探针Agent', status: 'online' }];
 vi.mock('@/stores/agentStore', () => ({
   useAgentStore: () => ({
-    assigneeOptions: [{ id: VALID_UUID, name: '探针Agent', status: 'online' }],
+    assigneeOptions: MOCK_OPTIONS,
     loadAssigneeOptions: vi.fn(async () => {}),
   }),
 }));
@@ -110,5 +115,16 @@ describe('TaskEditModal.e2guard - should_not_send_invalid_assigneeId', () => {
     await waitFor(() => expect(mockUpdateTask).toHaveBeenCalled());
     const payload = mockUpdateTask.mock.calls[0][1] as Record<string, unknown>;
     expect(payload.assigneeId).toBe(VALID_UUID); // 无改动→合法值原样携带
+  });
+
+  // V108-05残余（QA rc2 14:05实证）：UUID合法但名单外（FK无主legacy sub）→归一化未分配
+  it('should_normalize_ghost_uuid_assignee_to_placeholder_on_load', async () => {
+    mockCurrentTask = makeTask(GHOST_UUID);
+    const { container } = render(<TaskEditModal taskId="t-e2" onClose={vi.fn()} />);
+    expect(container.textContent).not.toContain(GHOST_UUID); // 名单外id不回显
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/ }));
+    await waitFor(() => expect(mockUpdateTask).toHaveBeenCalled());
+    const payload = mockUpdateTask.mock.calls[0][1] as Record<string, unknown>;
+    expect(payload.assigneeId).toBeUndefined(); // 省键→DB原值保留零丢失
   });
 });

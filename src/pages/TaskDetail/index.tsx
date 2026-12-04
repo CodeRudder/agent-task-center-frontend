@@ -25,6 +25,9 @@ import type { Task } from '@/types/task';
 import { mapLegacyStatus } from '../../types/task';
 import { formatDate, getPriorityColor } from '../../utils/storage';
 import CommentList from '../../components/Comment/CommentList';
+import { Modal } from '@/components/Modal';
+import TaskEditModal from '../../components/TaskEditModal';
+
 import InlineEditField from '../../components/Task/inline/InlineEditField';
 import { useTaskStore } from '@/stores/taskStore';
 import { useAgentStore } from '@/stores/agentStore';
@@ -80,6 +83,8 @@ const TaskDetail: React.FC = () => {
   }, [id, navigate]);
 
   const { updateTask, loadTask: reloadTask } = useTaskStore();
+  // V108-04修复：/tasks/:id/edit路由不存在（catch-all弹回首页）——编辑改弹TaskEditModal（与列表页同一PATCH组件）
+  const [editModalOpen, setEditModalOpen] = useState(false);
   const { assigneeOptions, loadAssigneeOptions } = useAgentStore();
 
   // 自愈加载（v1.0.9 C-4成对）：直开详情URL时独立拉负责人选项（原agents依赖列表页预热遗留面）
@@ -174,7 +179,7 @@ const TaskDetail: React.FC = () => {
           <Space>
             <Button
               icon={<EditOutlined />}
-              onClick={() => navigate(`/tasks/${task.id}/edit`)}
+              onClick={() => setEditModalOpen(true)}
             >
               编辑
             </Button>
@@ -325,6 +330,17 @@ const TaskDetail: React.FC = () => {
           </div>
         )}
       </Card>
+      {/* V108-04：编辑弹窗（复用列表页同款TaskEditModal，PATCH+expectedVersion） */}
+      <Modal
+        isOpen={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+        title="编辑任务"
+        size="lg"
+      >
+        {editModalOpen && task && (
+          <TaskEditModal taskId={String(task.id)} onClose={() => setEditModalOpen(false)} />
+        )}
+      </Modal>
     </div>
   );
 };
