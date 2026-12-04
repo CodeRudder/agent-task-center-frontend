@@ -209,6 +209,7 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
           renderItem={(comment: Comment) => (
             <List.Item
               key={comment.id}
+              id={`comment-${comment.id}`}
               actions={[
                 <Button
                   type="link"

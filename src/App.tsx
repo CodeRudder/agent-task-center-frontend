@@ -17,6 +17,7 @@ const TaskDetailPage = React.lazy(() => import('@/pages/TaskDetail'));
 const TaskTemplates = React.lazy(() => import('@/pages/TaskTemplates'));
 const UserManagementPage = React.lazy(() => import('@/pages/user/UserManagementPage'));
 const AgentLoadSummary = React.lazy(() => import('@/pages/AgentLoadSummary'));
+const NotificationsPage = React.lazy(() => import('@/pages/Notifications'));
 import ToastContainer from '@/components/Toast';
 import Layout from '@/components/Layout';
 
@@ -168,6 +169,16 @@ function App() {
           element={
             <ProtectedRoute>
               <TaskTemplates />
+            </ProtectedRoute>
+          }
+        />
+
+                {/* 通知中心 (个人数据, 全角色) */}
+        <Route
+          path="/notifications"
+          element={
+            <ProtectedRoute>
+              <NotificationsPage />
             </ProtectedRoute>
           }
         />
