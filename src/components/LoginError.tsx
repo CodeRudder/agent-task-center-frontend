@@ -3,23 +3,20 @@
  */
 import React from 'react';
 import { AlertCircle, Lock } from 'lucide-react';
-import { LoginAttempt } from '@/types';
 import Button from './Button';
 
 export interface LoginErrorProps {
   type: 'invalid_credentials' | 'account_locked' | 'unknown';
-  loginAttempt?: LoginAttempt;
   onRetry?: () => void;
   onForgotPassword?: () => void;
 }
 
 export const LoginError: React.FC<LoginErrorProps> = ({
   type,
-  loginAttempt,
   onRetry,
   onForgotPassword,
 }) => {
-  if (type === 'invalid_credentials' && loginAttempt) {
+  if (type === 'invalid_credentials') {
     return (
       <div className="p-4 bg-red-50 border border-red-200 rounded-lg space-y-2">
         <div className="flex items-start gap-3">
@@ -29,10 +26,7 @@ export const LoginError: React.FC<LoginErrorProps> = ({
               ❌ 用户名或密码错误
             </h3>
             <p className="text-sm text-red-700 mt-1">
-              您还有 {loginAttempt.remainingAttempts} 次尝试机会
-            </p>
-            <p className="text-sm text-red-600 mt-1">
-              超过5次失败将锁定账户15分钟
+              请检查用户名和密码后重试
             </p>
           </div>
         </div>
@@ -48,7 +42,7 @@ export const LoginError: React.FC<LoginErrorProps> = ({
     );
   }
 
-  if (type === 'account_locked' && loginAttempt) {
+  if (type === 'account_locked') {
     return (
       <div className="p-4 bg-red-50 border border-red-200 rounded-lg space-y-2">
         <div className="flex items-start gap-3">
@@ -60,13 +54,6 @@ export const LoginError: React.FC<LoginErrorProps> = ({
             <p className="text-sm text-red-700 mt-1">
               由于多次登录失败，您的账户已被锁定。
             </p>
-            {loginAttempt.lockRemainingTime !== undefined && (
-              <p className="text-sm text-red-700 mt-1">
-                锁定时间：剩余{' '}
-                {Math.floor(loginAttempt.lockRemainingTime / 60)} 分{' '}
-                {loginAttempt.lockRemainingTime % 60} 秒
-              </p>
-            )}
           </div>
         </div>
         <div className="space-y-2 mt-3">

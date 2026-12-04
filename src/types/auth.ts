@@ -79,10 +79,3 @@ export interface PasswordValidation {
   };
 }
 
-export interface LoginAttempt {
-  failedAttempts: number;
-  remainingAttempts: number;
-  isLocked: boolean;
-  lockExpiresAt?: string;
-  lockRemainingTime?: number;
-}
