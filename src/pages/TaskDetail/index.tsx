@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   Card,
   Descriptions,
@@ -88,6 +88,30 @@ const TaskDetail: React.FC = () => {
   const { assigneeOptions, loadAssigneeOptions } = useAgentStore();
 
   // 自愈加载（v1.0.9 C-4成对）：直开详情URL时独立拉负责人选项（原agents依赖列表页预热遗留面）
+  // v1.0.11 深链锚点: /tasks/:id#comment-:cid → 滚动定位+高亮 (designer稿§3.4-2)
+  const location = useLocation();
+  useEffect(() => {
+    const hash = location.hash || '';
+    if (!hash.startsWith('#comment-')) return;
+    const cid = hash.slice('#comment-'.length);
+    let tries = 0;
+    const timer = setInterval(() => {
+      const el = document.getElementById(`comment-${cid}`);
+      tries += 1;
+      if (el) {
+        clearInterval(timer);
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        (el as HTMLElement).style.background = '#FFFBEB';
+        setTimeout(() => {
+          (el as HTMLElement).style.background = '';
+        }, 1600);
+      } else if (tries > 25) {
+        clearInterval(timer); // ~7.5s后放弃(评论未加载/无此评论)
+      }
+    }, 300);
+    return () => clearInterval(timer);
+  }, [location.hash]);
+
   useEffect(() => {
     if (assigneeOptions.length === 0) {
       loadAssigneeOptions().catch(() => {
