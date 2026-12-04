@@ -1,7 +1,7 @@
 /**
  * 登录页面
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useToast } from '@/hooks/useToast';
@@ -13,7 +13,7 @@ import LoginError from '@/components/LoginError';
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { login, loginAttempts, checkLoginAttempts, error, clearError } = useAuthStore();
+  const { login, error, clearError } = useAuthStore();
   const { toasts, showToast, removeToast } = useToast();
 
   const [email, setEmail] = useState('');
@@ -22,25 +22,12 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorType, setErrorType] = useState<'invalid_credentials' | 'account_locked' | 'unknown'>('unknown');
 
-  // 检查登录尝试次数
-  useEffect(() => {
-    if (email) {
-      checkLoginAttempts(email);
-    }
-  }, [email, checkLoginAttempts]);
-
   const handleSubmit = async (e: React.FormEvent) => {
     
     e.preventDefault();
 
     if (!email || !password) {
       showToast('请输入用户名和密码', 'warning');
-      return;
-    }
-
-    // 检查账户是否锁定
-    if (loginAttempts?.isLocked) {
-      setErrorType('account_locked');
       return;
     }
 
@@ -58,9 +45,6 @@ export default function LoginPage() {
       console.error('🔍 error.message:', error.message);
       
       setErrorType('invalid_credentials');
-
-      // 重新检查登录尝试次数
-      await checkLoginAttempts(email);
     } finally {
       setIsLoading(false);
     }
@@ -87,22 +71,20 @@ export default function LoginPage() {
           </div>
 
           {/* 错误提示 */}
-          {error && errorType === 'invalid_credentials' && loginAttempts && !loginAttempts.isLocked && (
+          {error && errorType === 'invalid_credentials' && (
             <div className="mb-6">
               <LoginError
                 type="invalid_credentials"
-                loginAttempt={loginAttempts}
                 onRetry={() => setErrorType('unknown')}
                 onForgotPassword={handleForgotPassword}
               />
             </div>
           )}
 
-          {loginAttempts?.isLocked && (
+          {error && errorType === 'account_locked' && (
             <div className="mb-6">
               <LoginError
                 type="account_locked"
-                loginAttempt={loginAttempts}
                 onForgotPassword={handleForgotPassword}
               />
             </div>
@@ -116,7 +98,7 @@ export default function LoginPage() {
               placeholder="admin@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              disabled={isLoading || loginAttempts?.isLocked}
+              disabled={isLoading}
               autoComplete="username"
               autoFocus
             />
@@ -126,7 +108,7 @@ export default function LoginPage() {
               placeholder="输入密码"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              disabled={isLoading || loginAttempts?.isLocked}
+              disabled={isLoading}
               autoComplete="current-password"
             />
 
@@ -137,7 +119,7 @@ export default function LoginPage() {
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
-                  disabled={isLoading || loginAttempts?.isLocked}
+                  disabled={isLoading}
                 />
                 <span className="ml-2 text-sm text-gray-600">
                   记住我（7天内免登录）
@@ -158,7 +140,6 @@ export default function LoginPage() {
               fullWidth
               size="lg"
               loading={isLoading}
-              disabled={loginAttempts?.isLocked}
             >
               登录
             </Button>
