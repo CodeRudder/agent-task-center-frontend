@@ -3,7 +3,15 @@
  * 覆盖: 帧解析(事件/心跳注释/多data行)/握手失败重连退避/连续3次失败降级fallback/close幂等
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import NotificationSseClient, { parseSseFrame } from '@/services/notification-sse';
+import NotificationSseClient, { parseSseFrame, SSE_PATH } from '@/services/notification-sse';
+
+// URL契约断言(P0修复2026-12-06): BE @Sse('stream') → /api/v1/notifications/stream, 防端点漂移
+describe('SSE URL契约', () => {
+  it('should_match_be_endpoint_stream_not_events', () => {
+    expect(SSE_PATH).toBe('/notifications/stream');
+    expect(SSE_PATH).not.toContain('events');
+  });
+});
 
 describe('parseSseFrame', () => {
   it('should_parse_event_and_data_lines', () => {
@@ -75,12 +83,18 @@ describe('NotificationSseClient', () => {
       },
     };
     const resp = { ok: true, status: 200, body: { getReader: () => reader } };
-    vi.stubGlobal('fetch', vi.fn(async () => resp as unknown as Response));
+    const fetchMock = vi.fn(async () => resp as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch);
     const client = makeClient(onEvent, onStatus);
     client.connect();
     await vi.advanceTimersByTimeAsync(0);
     expect(onStatus).toHaveBeenCalledWith('live');
     expect(onEvent).toHaveBeenCalledWith({ event: 'notification.created', data: '{"id":"n1"}' });
+    // URL契约: 实际请求必须打在 /notifications/stream (BE @Sse('stream'))
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/v1${SSE_PATH}`,
+      expect.objectContaining({ headers: expect.objectContaining({ Accept: 'text/event-stream' }) }),
+    );
     client.close();
   });
 

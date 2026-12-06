@@ -22,6 +22,9 @@ export interface NotificationSseHandlers {
 export const HEARTBEAT_TIMEOUT_MS = 45_000; // 心跳20s, 容忍2倍抖动
 export const MAX_BACKOFF_MS = 30_000;
 export const FALLBACK_AFTER_FAILURES = 3;
+// URL契约: BE notification.controller @Sse('stream') → GET /api/v1/notifications/stream
+// (P0修复2026-12-06: events→stream, 防漂移断言见__tests__/notification-sse.test.ts)
+export const SSE_PATH = '/notifications/stream';
 
 /** 解析单条SSE帧(raw为\n\n切出的块); 纯注释/心跳帧返回null */
 export function parseSseFrame(raw: string): SseEvent | null {
@@ -78,7 +81,7 @@ export class NotificationSseClient {
     const controller = new AbortController();
     this.controller = controller;
     try {
-      const resp = await fetch(`${this.baseUrl}/notifications/events`, {
+      const resp = await fetch(`${this.baseUrl}${SSE_PATH}`, {
         headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
         signal: controller.signal,
       });
