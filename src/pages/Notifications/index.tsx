@@ -140,11 +140,9 @@ const NotificationsPage: React.FC = () => {
               <Button type="text" size="small" icon={<CheckOutlined />} onClick={() => handleMarkRead(record.id)} />
             </Tooltip>
           )}
-          <Popconfirm title="删除后将从通知列表移除，不可恢复" onConfirm={() => handleDelete(record.id)} okButtonProps={{ danger: true }}>
-            <Tooltip title="删除">
-              <Button type="text" size="small" icon={<DeleteOutlined />} />
-            </Tooltip>
-          </Popconfirm>
+          <Tooltip title="删除">
+            <Button type="text" size="small" icon={<DeleteOutlined />} onClick={() => handleDelete(record.id)} />
+          </Tooltip>
         </span>
       ),
     },
