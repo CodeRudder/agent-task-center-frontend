@@ -31,6 +31,7 @@ server {
         proxy_send_timeout 75s;
         proxy_buffering off;
         proxy_cache off;
+        add_header X-Accel-Buffering "no" always;
     }
 
     # API proxy — upstream由构建/运行时BACKEND_UPSTREAM注入(test默认/prod构建用--build-arg)
