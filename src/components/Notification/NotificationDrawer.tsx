@@ -58,10 +58,13 @@ const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, onClose }
 
   const handleDelete = async (id: string) => {
     try {
+      // v1.0.13幂等口径(设计稿§3.1/§3.2建议②): BE统一204后重复删除同=2xx成功
+      // → 此处无需特判; 本地filter对"条目已不在列表"天然no-op, 角标以服务端unread-count重算为准
       await remove(id);
       await loadUnreadCount();
       showToast('已删除', 'success');
     } catch {
+      // 404仅用于「非本人数据/从未存在」(§3.1边界) → 保留错误Toast
       showToast('删除失败，请重试', 'error');
     }
   };

@@ -58,7 +58,12 @@ const NotificationsPage: React.FC = () => {
   const handleRemoveBatch = async () => {
     try {
       const count = await removeBatch(selected as string[]);
-      msg.success(`已删除${count}条`);
+      // v1.0.13幂等回显(设计稿§3.1): count<选中数=部分条目已被删(幂等命中) → 提示列表已刷新
+      if (count < selected.length) {
+        msg.success(`已删除${count}条，列表已刷新`);
+      } else {
+        msg.success(`已删除${count}条`);
+      }
       setSelected([]);
       reloadUnread();
     } catch {
