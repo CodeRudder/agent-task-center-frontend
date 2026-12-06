@@ -21,6 +21,18 @@ server {
         add_header Cache-Control "public, immutable";
     }
 
+    # SSE stream专用路由 (ADR-016§5, ops v1.0.13批): 长连接禁缓冲+读超时75s(心跳20s×3.75冗量)
+    location /api/v1/notifications/stream {
+        proxy_pass http://${BACKEND_UPSTREAM}:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Connection '';
+        proxy_set_header Host $host;
+        proxy_read_timeout 75s;
+        proxy_send_timeout 75s;
+        proxy_buffering off;
+        proxy_cache off;
+    }
+
     # API proxy — upstream由构建/运行时BACKEND_UPSTREAM注入(test默认/prod构建用--build-arg)
     location /api/ {
         proxy_pass http://${BACKEND_UPSTREAM}:3000;
