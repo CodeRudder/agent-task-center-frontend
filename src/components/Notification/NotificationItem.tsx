@@ -4,7 +4,7 @@
  * 点击整行: 未读→乐观已读(角标-1) + relatedTaskId深链(relatedCommentId追加锚点)
  */
 import React from 'react';
-import { Button, Tooltip } from 'antd';
+import { Button, Popconfirm, Tooltip } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { Notification } from '@/types';
@@ -34,10 +34,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({ notification, onMar
     }
   };
 
-  const handleDelete = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onDelete(id);
-  };
+  const handleDelete = () => onDelete(id);
 
   return (
     <div
@@ -94,18 +91,20 @@ const NotificationItem: React.FC<NotificationItemProps> = ({ notification, onMar
           </div>
         )}
       </div>
-      <Tooltip title="删除">
-        <Button
-          type="text"
-          size="small"
-          icon={<DeleteOutlined />}
-          onClick={handleDelete}
-          aria-label={`删除通知${title}`}
-          style={{ opacity: 0, transition: 'opacity .15s', flexShrink: 0 }}
-          className="notification-item-delete"
-          data-testid={`notification-delete-${id}`}
-        />
-      </Tooltip>
+      <Popconfirm title="删除后将从通知列表移除，不可恢复" onConfirm={handleDelete} okButtonProps={{ danger: true }}>
+        <Tooltip title="删除">
+          <Button
+            type="text"
+            size="small"
+            icon={<DeleteOutlined />}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`删除通知${title}`}
+            style={{ opacity: 0, transition: 'opacity .15s', flexShrink: 0 }}
+            className="notification-item-delete"
+            data-testid={`notification-delete-${id}`}
+          />
+        </Tooltip>
+      </Popconfirm>
     </div>
   );
 };
