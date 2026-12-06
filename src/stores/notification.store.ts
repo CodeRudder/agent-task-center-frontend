@@ -1,6 +1,9 @@
 /**
- * 通知中心 store (v1.0.11)
- * 设计要点: markRead乐观更新(AC3/AC8) + 角标本地同步 + 60s轮询由NotificationBell承载(卸载清理)
+ * 通知中心 store (v1.0.11→v1.0.13)
+ * 设计要点: markRead乐观更新(AC3/AC8) + 角标本地同步
+ * v1.0.13: 轮询入口移交NotificationBell(SSE生命周期+fallback轮询); 新增SSE事件处理
+ *   - handleNotificationCreated: eventId幂等去重 + 500ms窗口合并 → 单次REST刷角标(契约§C)
+ *   - DELETE幂等(§3.1): remove/removeBatch对"条目已不在列表"天然无操作; 204统一后重复删除=成功
  */
 import { create } from 'zustand';
 import { Notification, NotificationListResult, NotificationStatus } from '@/types';
@@ -19,6 +22,8 @@ interface NotificationStore {
 
   loadList: (params?: Partial<NotificationListParams>, append?: boolean) => Promise<void>;
   loadUnreadCount: () => Promise<void>;
+  /** SSE事件入口(v1.0.13): eventId去重+500ms合并刷角标 */
+  handleNotificationCreated: (eventId?: string) => void;
   setStatus: (status: NotificationStatus) => void;
   setType: (type?: string) => void;
   setPage: (page: number) => void;
@@ -31,6 +36,12 @@ interface NotificationStore {
 }
 
 const DEFAULT_PAGE_SIZE = 20;
+// SSE事件处理参数(契约§C): 500ms窗口合并突发事件→单次refetch
+const SSE_MERGE_WINDOW_MS = 500;
+const SSE_DEDUP_CAP = 500; // eventId去重集合上限(FIFO淘汰, 防内存增长)
+const sseSeenEventIds = new Set<string>();
+const sseSeenEventIdOrder: string[] = [];
+let sseMergeTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useNotificationStore = create<NotificationStore>((set, get) => ({
   items: [],
@@ -72,8 +83,26 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
       const { count } = await NotificationService.unreadCount();
       set({ unreadCount: count });
     } catch {
-      // 角标失败静默(轮询通道), 不打断主流程
+      // 角标失败静默(轮询/SSE通道), 不打断主流程
     }
+  },
+
+  // v1.0.13 SSE事件入口: eventId幂等去重 + 500ms合并窗口 → 单次loadUnreadCount
+  handleNotificationCreated: (eventId) => {
+    if (eventId) {
+      if (sseSeenEventIds.has(eventId)) return; // 重复事件: 零副作用(AC-S幂等)
+      sseSeenEventIds.add(eventId);
+      sseSeenEventIdOrder.push(eventId);
+      if (sseSeenEventIdOrder.length > SSE_DEDUP_CAP) {
+        const evicted = sseSeenEventIdOrder.shift();
+        if (evicted) sseSeenEventIds.delete(evicted);
+      }
+    }
+    if (sseMergeTimer) return; // 窗口内已有pending拉取, 合并
+    sseMergeTimer = setTimeout(() => {
+      sseMergeTimer = null;
+      void get().loadUnreadCount();
+    }, SSE_MERGE_WINDOW_MS);
   },
 
   setStatus: (status) => set({ status, page: 1, items: [] }),
