@@ -1,36 +1,85 @@
 /**
- * 顶栏铃铛 (designer稿§2/§3.4-1): Badge角标 + 60s独立轮询(AC8卸载清理) + Drawer挂载
- * 轮询裁决(architect 15:36): 独立60s, 不并入遥测通道; SSE=P2范围外
+ * 顶栏铃铛 (designer稿§2/§3.4-1): Badge角标 + Drawer挂载
+ * v1.0.13(SSE批): 轮询→SSE连接生命周期接管(传输层替换, 组件结构零改动·设计稿§4)
+ *   - mount: 首拉角标 → 建立SSE; 收到notification.created → store.handleNotificationCreated
+ *     (eventId去重+500ms合并, 内部最终调REST刷角标)
+ *   - 降级: SSE连续失败≥3次 → 透明回退60s轮询(用户无感知); SSE恢复live → 停轮询+全量拉取一次
+ *   - AC8语义升级: unmount关SSE+清轮询定时器, 零泄漏
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge } from 'antd';
 import { BellOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useNotificationStore } from '@/stores/notification.store';
+import { useAuthStore } from '@/stores/auth.store';
 import NotificationDrawer from './NotificationDrawer';
+import NotificationSseClient, { SseStatus } from '@/services/notification-sse';
 
-const POLL_INTERVAL_MS = 60_000;
+const FALLBACK_POLL_INTERVAL_MS = 60_000;
 const BADGE_CAP = 99;
 
 const NotificationBell: React.FC = () => {
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { unreadCount, loadUnreadCount } = useNotificationStore();
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const { unreadCount, loadUnreadCount, handleNotificationCreated } = useNotificationStore();
+  const token = useAuthStore((s) => s.token);
+  const clientRef = useRef<NotificationSseClient | null>(null);
+  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const statusRef = useRef<SseStatus>('connecting');
 
-  const poll = useCallback(() => {
-    loadUnreadCount();
+  // fallback轮询开关(透明降级, 设计稿§4: 用户无感知)
+  const startPolling = useCallback(() => {
+    if (pollTimerRef.current) return;
+    pollTimerRef.current = setInterval(() => void loadUnreadCount(), FALLBACK_POLL_INTERVAL_MS);
   }, [loadUnreadCount]);
 
+  const stopPolling = useCallback(() => {
+    if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+    pollTimerRef.current = null;
+  }, []);
+
+  const onSseStatus = useCallback(
+    (status: SseStatus) => {
+      statusRef.current = status;
+      if (status === 'live') {
+        stopPolling();
+        void loadUnreadCount(); // 重连成功→全量拉取(契约: 无Last-Event-ID续传)
+      } else if (status === 'fallback') {
+        startPolling();
+      }
+    },
+    [loadUnreadCount, startPolling, stopPolling],
+  );
+
   useEffect(() => {
-    poll(); // 登录后首拉
-    timerRef.current = setInterval(poll, POLL_INTERVAL_MS);
+    if (!token) return undefined;
+    void loadUnreadCount(); // 登录后首拉(不变)
+    const client = new NotificationSseClient(
+      (import.meta as unknown as { env: Record<string, string> }).env.VITE_API_URL || '/api/v1',
+      () => useAuthStore.getState().token,
+      {
+        onEvent: (ev) => {
+          if (ev.event !== 'notification.created') return;
+          let eventId: string | undefined;
+          try {
+            eventId = JSON.parse(ev.data)?.id;
+          } catch {
+            eventId = undefined; // 非JSON数据帧: 无eventId仍合并刷新(依赖窗口去抖)
+          }
+          handleNotificationCreated(eventId);
+        },
+        onStatus: onSseStatus,
+      },
+    );
+    clientRef.current = client;
+    client.connect();
     return () => {
-      // AC8: 卸载清理, 无内存泄漏
-      if (timerRef.current) clearInterval(timerRef.current);
-      timerRef.current = null;
+      // AC8: 卸载清理SSE与轮询, 无内存泄漏
+      client.close();
+      clientRef.current = null;
+      stopPolling();
     };
-  }, [poll]);
+  }, [token, loadUnreadCount, handleNotificationCreated, onSseStatus, stopPolling]);
 
   return (
     <>

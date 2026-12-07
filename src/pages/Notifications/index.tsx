@@ -58,7 +58,12 @@ const NotificationsPage: React.FC = () => {
   const handleRemoveBatch = async () => {
     try {
       const count = await removeBatch(selected as string[]);
-      msg.success(`已删除${count}条`);
+      // v1.0.13幂等回显(设计稿§3.1): count<选中数=部分条目已被删(幂等命中) → 提示列表已刷新
+      if (count < selected.length) {
+        msg.success(`已删除${count}条，列表已刷新`);
+      } else {
+        msg.success(`已删除${count}条`);
+      }
       setSelected([]);
       reloadUnread();
     } catch {
@@ -135,9 +140,11 @@ const NotificationsPage: React.FC = () => {
               <Button type="text" size="small" icon={<CheckOutlined />} onClick={() => handleMarkRead(record.id)} />
             </Tooltip>
           )}
-          <Tooltip title="删除">
-            <Button type="text" size="small" icon={<DeleteOutlined />} onClick={() => handleDelete(record.id)} />
-          </Tooltip>
+          <Popconfirm title="删除后将从通知列表移除，不可恢复" onConfirm={() => handleDelete(record.id)} okButtonProps={{ danger: true }}>
+            <Tooltip title="删除">
+              <Button type="text" size="small" icon={<DeleteOutlined />} />
+            </Tooltip>
+          </Popconfirm>
         </span>
       ),
     },
@@ -178,7 +185,7 @@ const NotificationsPage: React.FC = () => {
             <Popconfirm title={`将${selected.length}条标记为已读？`} onConfirm={handleMarkReadBatch}>
               <Button icon={<CheckOutlined />} data-testid="batch-mark-read">批量已读</Button>
             </Popconfirm>
-            <Popconfirm title={`删除${selected.length}条？`} onConfirm={handleRemoveBatch} okButtonProps={{ danger: true }}>
+            <Popconfirm title="删除后将从通知列表移除，不可恢复" onConfirm={handleRemoveBatch} okButtonProps={{ danger: true }}>
               <Button danger icon={<DeleteOutlined />} data-testid="batch-delete">批量删除</Button>
             </Popconfirm>
           </>
