@@ -6,8 +6,9 @@
  *   - DELETE幂等(§3.1): remove/removeBatch对"条目已不在列表"天然无操作; 204统一后重复删除=成功
  */
 import { create } from 'zustand';
-import { Notification, NotificationListResult, NotificationStatus } from '@/types';
+import { Notification, NotificationListResult, NotificationStatus, NotificationType } from '@/types';
 import NotificationService, { NotificationListParams } from '@/services/notification.service';
+import { useNotificationPrefsStore } from './notificationPrefs.store';
 
 interface NotificationStore {
   items: Notification[];
@@ -22,8 +23,8 @@ interface NotificationStore {
 
   loadList: (params?: Partial<NotificationListParams>, append?: boolean) => Promise<void>;
   loadUnreadCount: () => Promise<void>;
-  /** SSE事件入口(v1.0.13): eventId去重+500ms合并刷角标 */
-  handleNotificationCreated: (eventId?: string) => void;
+  /** SSE事件入口(v1.0.13): eventId去重+500ms合并刷角标; v1.0.15增type参→DND冻结闸(AC-P5) */
+  handleNotificationCreated: (eventId?: string, type?: NotificationType) => void;
   setStatus: (status: NotificationStatus) => void;
   setType: (type?: string) => void;
   setPage: (page: number) => void;
@@ -88,7 +89,9 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
   },
 
   // v1.0.13 SSE事件入口: eventId幂等去重 + 500ms合并窗口 → 单次loadUnreadCount
-  handleNotificationCreated: (eventId) => {
+  // v1.0.15(ADR-017 §4/AC-P5): 免打扰冻结期事件零角标副作用(高优突破/muteHighPriority静默由
+  // shouldFreezeBadge判定); SSE连接照收, 时段结束AC-P6一次全量拉取恢复真实值
+  handleNotificationCreated: (eventId, type) => {
     if (eventId) {
       if (sseSeenEventIds.has(eventId)) return; // 重复事件: 零副作用(AC-S幂等)
       sseSeenEventIds.add(eventId);
@@ -98,6 +101,7 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
         if (evicted) sseSeenEventIds.delete(evicted);
       }
     }
+    if (useNotificationPrefsStore.getState().shouldFreezeBadge(type)) return; // 冻结闸: 不调度刷新
     if (sseMergeTimer) return; // 窗口内已有pending拉取, 合并
     sseMergeTimer = setTimeout(() => {
       sseMergeTimer = null;

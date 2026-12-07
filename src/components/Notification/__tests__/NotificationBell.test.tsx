@@ -121,7 +121,7 @@ describe('NotificationBell (v1.0.13 SSE生命周期)', () => {
     renderBell();
     await act(async () => {});
     act(() => lastClient().handlers.onEvent({ event: 'notification.created', data: '{"id":"n1","type":"comment_added","createdAt":"2026-12-06T00:00:00Z"}' }));
-    expect(mockHandleCreated).toHaveBeenCalledWith('n1');
+    expect(mockHandleCreated).toHaveBeenCalledWith('n1', 'comment_added'); // v1.0.15: type透传(DND高优突破判定输入)
     act(() => lastClient().handlers.onEvent({ event: 'heartbeat', data: 'ignored' }));
     expect(mockHandleCreated).toHaveBeenCalledTimes(1); // 非created事件不透传
   });

@@ -4,7 +4,7 @@
  * 注: POST /notifications 与 /notifications/push 为系统/服务端专用, FE不暴露
  */
 import apiClient from './api';
-import { Notification, NotificationListResult, NotificationStatus } from '@/types';
+import { Notification, NotificationListResult, NotificationPreferences, NotificationStatus } from '@/types';
 
 export interface NotificationListParams {
   status?: NotificationStatus;
@@ -66,6 +66,18 @@ export class NotificationService {
   /** 批量删除 */
   static async removeBatch(notificationIds: string[]): Promise<BatchResult> {
     const response = await apiClient.delete('/notifications', { data: { notificationIds } });
+    return response.data.data || response.data;
+  }
+
+  /** 偏好读取 (v1.0.15; BE v1.0.13已上线: 无行返默认全true+dnd关闭) */
+  static async getPreferences(): Promise<NotificationPreferences> {
+    const response = await apiClient.get('/notifications/preferences');
+    return response.data.data || response.data;
+  }
+
+  /** 偏好全量覆盖 (PUT; 契约不变: 9键白名单+HH:mm校验+start≠end) */
+  static async putPreferences(prefs: NotificationPreferences): Promise<NotificationPreferences> {
+    const response = await apiClient.put('/notifications/preferences', prefs);
     return response.data.data || response.data;
   }
 }

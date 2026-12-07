@@ -32,3 +32,21 @@ export interface NotificationListResult {
   items: Notification[];
   total: number;
 }
+
+// ===== v1.0.15 通知偏好 (ADR-017 §1.2契约; 对齐BE NotificationPreferencesDto) =====
+/** 9键类型开关; 键集与NotificationType枚举1:1; PUT全量覆盖(A'案: 4隐藏键true透传) */
+export type NotificationTypePrefs = Record<NotificationType, boolean>;
+
+export interface NotificationDndPrefs {
+  enabled: boolean;
+  /** HH:mm */
+  start: string;
+  /** HH:mm */
+  end: string;
+  muteHighPriority: boolean;
+}
+
+export interface NotificationPreferences {
+  typePrefs: NotificationTypePrefs;
+  dnd: NotificationDndPrefs;
+}
