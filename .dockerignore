@@ -1,4 +1,17 @@
+# v1.0.15 T5债②: FE构建上下文卫生批（PM 04:51令; backend/.dockerignore口径对齐扩展）
+# 目标: 构建上下文从~457MB(node_modules主体+本地产物)降至MB级; 纯排除零行为变更
 node_modules
 dist
+coverage
 .git
+.gitignore
+# 注意: .env不入排除清单——src消费VITE_API_URL(import.meta.env构建期注入),
+# 保守对齐PM"零行为变更"硬口径(现值/api/v1虽与fallback同,不赌未来新增键)
 *.log
+npm-debug.log*
+Dockerfile
+Dockerfile.*
+.dockerignore
+*.tsbuildinfo
+.vscode
+.idea
