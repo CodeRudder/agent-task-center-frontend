@@ -22,7 +22,11 @@ const NotificationBell: React.FC = () => {
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { unreadCount, loadUnreadCount, handleNotificationCreated } = useNotificationStore();
-  const token = useAuthStore((s) => s.token);
+  const stateToken = useAuthStore((s) => s.token);
+  // hotfix v1013-sse-token: 实际登录流走authStore.ts(LoginPage/Layout/App), 仅写localStorage('accessToken')
+  // 不写本store→stateToken永null→SSE永不握手(TC-FE-01 P0根因)。localStorage优先=与axios拦截器同源
+  // (单一事实源; refreshToken轮换/登出清除即时一致, store兜底); 覆盖登录不刷新/刷新恢复/登出三路径
+  const token = (typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null) ?? stateToken;
   const clientRef = useRef<NotificationSseClient | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const statusRef = useRef<SseStatus>('connecting');
@@ -56,7 +60,7 @@ const NotificationBell: React.FC = () => {
     void loadUnreadCount(); // 登录后首拉(不变)
     const client = new NotificationSseClient(
       (import.meta as unknown as { env: Record<string, string> }).env.VITE_API_URL || '/api/v1',
-      () => useAuthStore.getState().token,
+      () => (typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null) ?? useAuthStore.getState().token,
       {
         onEvent: (ev) => {
           if (ev.event !== 'notification.created') return;

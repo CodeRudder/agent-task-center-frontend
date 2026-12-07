@@ -39,7 +39,26 @@ export function parseSseFrame(raw: string): SseEvent | null {
       hasData = true;
     }
   }
-  return hasData ? { event, data } : null;
+  if (!hasData) return null;
+  // hotfix2 (TC-FE-01三层, PM 10:18令): BE wire实况=无`event:`行, 事件名内嵌data JSON
+  // envelope {event,data}(NestJS @Sse语义被全局响应序列化吞掉)。仅当未显式声明event且
+  // data为合法envelope JSON时解包提升; 显式`event:`行优先(未来BE合规态零改动兼容),
+  // 坏JSON/无event字段回退message不抛(容错防坏帧炸流); 内层净荷还原为JSON串供上层解析
+  if (event === 'message') {
+    try {
+      const envelope = JSON.parse(data) as { event?: unknown; data?: unknown };
+      if (envelope !== null && typeof envelope === 'object' && typeof envelope.event === 'string' && envelope.event !== '') {
+        const payload = envelope.data;
+        return {
+          event: envelope.event,
+          data: payload === undefined ? '' : typeof payload === 'string' ? payload : JSON.stringify(payload),
+        };
+      }
+    } catch {
+      // 非JSON帧: 保持message原样 — 容错
+    }
+  }
+  return { event, data };
 }
 
 export class NotificationSseClient {
