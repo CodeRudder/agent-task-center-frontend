@@ -28,6 +28,7 @@ describe('parseSseFrame', () => {
 
   it('should_default_event_to_message_and_join_multi_data', () => {
     expect(parseSseFrame('data: a\ndata: b')).toEqual({ event: 'message', data: 'a\nb' });
+  });
 
   // hotfix2 (TC-FE-01三层): BE wire envelope形状 — 无event:行, 事件名内嵌data JSON
   it('should_unwrap_envelope_when_no_event_line', () => {
@@ -60,8 +61,6 @@ describe('parseSseFrame', () => {
 
   it('should_keep_message_when_envelope_has_no_event_field', () => {
     expect(parseSseFrame('data: {"foo":1}')).toEqual({ event: 'message', data: '{"foo":1}' });
-  });
-
   });
 });
 
