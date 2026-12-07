@@ -17,7 +17,9 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
-  token: null,
+  // hotfix v1013-sse-token: 初始化从localStorage水合(刷新恢复路径) —
+  // 登录页实际走authStore.ts登录流, 只写localStorage不写本store, 本store token此前永为null
+  token: typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null,
   
   login: (user, token) => {
     localStorage.setItem('accessToken', token);
