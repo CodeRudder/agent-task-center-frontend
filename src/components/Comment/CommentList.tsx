@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { List, Avatar, Input, Button, message, Spin, Empty, Popconfirm, Pagination } from 'antd';
+import { List, Avatar, Input, Button, message, Spin, Empty, Popconfirm, Pagination, Select } from 'antd';
 import { UserOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { useCommentStore } from '../../stores/comment.store';
 import { Comment } from '../../services/comment.service';
+import { UserService } from '../../services/userService';
+import type { UserListItem } from '../../types/user';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/zh-cn';
@@ -71,6 +73,11 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
   } = useCommentStore();
 
   const [newComment, setNewComment] = useState('');
+  // v1.0.14 P1-recipient（domain-normalization §2b-1配对）：mention选择器数据源=users域username
+  // 选项=users清单（显示名name+username值），提交载荷mentions=[username,...]；
+  // 400 UNKNOWN_MENTION由既有D2 Toast路径承接（serverMsg直读后端error.message，不崩溃）
+  const [mentionUsernames, setMentionUsernames] = useState<string[]>([]);
+  const [mentionCandidates, setMentionCandidates] = useState<UserListItem[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
   // 防重复提交本地锁（边界AC③）：全局loading是异步set，双击窗口期内拦不住
@@ -82,6 +89,22 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
   useEffect(() => {
     fetchComments(taskId, page);
   }, [taskId, page, fetchComments]);
+
+  // v1.0.14：mention候选=users域清单（@Controller('users') GET /），选项值=username
+  useEffect(() => {
+    let cancelled = false;
+    UserService.getUsers({ page: 1, pageSize: 100 })
+      .then((res) => {
+        if (!cancelled) setMentionCandidates(res.users ?? []);
+      })
+      .catch(() => {
+        // 候选拉取失败不阻塞评论主功能，mention选择器空选项兜底
+        if (!cancelled) setMentionCandidates([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleCreate = async () => {
     const content = newComment.trim();
@@ -99,9 +122,13 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
     if (submitting) return;
     setSubmitting(true);
     try {
-      await createComment(taskId, { content });
+      await createComment(taskId, {
+        content,
+        ...(mentionUsernames.length > 0 ? { mentions: mentionUsernames } : {}),
+      });
       // 边界AC④：失败内容保留——仅成功清空输入
       setNewComment('');
+      setMentionUsernames([]);
       message.success('评论成功');
     } catch (err) {
       // D2口径：Toast直读后端error.message（details兜底），非泛文案
@@ -180,6 +207,23 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
 
       {/* 新评论输入框 */}
       <div style={{ marginBottom: 16 }}>
+        {/* v1.0.14 P1-recipient：mention选择器（users域，值=username，配对BE单一解析点+400 UNKNOWN_MENTION） */}
+        <Select
+          mode="multiple"
+          allowClear
+          value={mentionUsernames}
+          onChange={(v) => setMentionUsernames(v)}
+          placeholder="@提及用户（可选，多选）"
+          style={{ width: '100%', marginBottom: 8 }}
+          options={mentionCandidates
+            .filter((u) => !!u.username)
+            .map((u) => ({
+              label: `${u.name}（@${u.username}）`,
+              value: u.username as string,
+            }))}
+          notFoundContent="无可提及用户"
+          data-testid="mention-selector"
+        />
         <Input.TextArea
           value={newComment}
           onChange={(e) => setNewComment(e.target.value)}
