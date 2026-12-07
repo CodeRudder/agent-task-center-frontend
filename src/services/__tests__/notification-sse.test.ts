@@ -28,6 +28,40 @@ describe('parseSseFrame', () => {
 
   it('should_default_event_to_message_and_join_multi_data', () => {
     expect(parseSseFrame('data: a\ndata: b')).toEqual({ event: 'message', data: 'a\nb' });
+
+  // hotfix2 (TC-FE-01三层): BE wire envelope形状 — 无event:行, 事件名内嵌data JSON
+  it('should_unwrap_envelope_when_no_event_line', () => {
+    const wire = 'id: 1\ndata: {"event":"notification.created","data":{"id":"n1","type":"agent_message","createdAt":"2026-12-07T02:00:00.000Z"}}';
+    expect(parseSseFrame(wire)).toEqual({
+      event: 'notification.created',
+      data: '{"id":"n1","type":"agent_message","createdAt":"2026-12-07T02:00:00.000Z"}',
+    });
+  });
+
+  it('should_unwrap_heartbeat_envelope', () => {
+    expect(parseSseFrame('id: 2\ndata: {"event":"heartbeat","data":{"ts":"2026-12-07T02:00:20.000Z"}}')).toEqual({
+      event: 'heartbeat',
+      data: '{"ts":"2026-12-07T02:00:20.000Z"}',
+    });
+  });
+
+  it('should_keep_standard_event_line_priority_over_envelope', () => {
+    // 未来BE合规态(显式event:行): 不得双重解包
+    expect(parseSseFrame('event: notification.created\ndata: {"event":"x","data":{"id":"n1"}}')).toEqual({
+      event: 'notification.created',
+      data: '{"event":"x","data":{"id":"n1"}}',
+    });
+  });
+
+  it('should_fall_back_to_message_on_bad_json_without_throwing', () => {
+    expect(() => parseSseFrame('data: not-json-at-all')).not.toThrow();
+    expect(parseSseFrame('data: not-json-at-all')).toEqual({ event: 'message', data: 'not-json-at-all' });
+  });
+
+  it('should_keep_message_when_envelope_has_no_event_field', () => {
+    expect(parseSseFrame('data: {"foo":1}')).toEqual({ event: 'message', data: '{"foo":1}' });
+  });
+
   });
 });
 
