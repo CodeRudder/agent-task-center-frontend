@@ -270,6 +270,10 @@ const TaskListPage: React.FC = () => {
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
                       优先级
                     </th>
+                    {/* BUG-04（V6.2 B池，spec §2.1 TaskCard行结构）：硬性六列含"进度"列（标题·状态·优先级·进度·截止·操作） */}
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                      进度
+                    </th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
                       负责人
                     </th>
@@ -341,6 +345,18 @@ const TaskListPage: React.FC = () => {
                           {getPriorityText(task.priority)}
                         </span>
                       </td>
+                      {/* BUG-04：进度列——进度条(spec 64px)+百分比数字；数值口径Number(progress??0)与详情页一致 */}
+                      <td className="px-4 py-4" data-testid={`task-progress-${task.id}`}>
+                        <div className="flex items-center gap-2">
+                          <div className="w-16 h-1.5 rounded-full bg-gray-200 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-blue-500"
+                              style={{ width: `${Number(task.progress ?? 0)}%` }}
+                            />
+                          </div>
+                          <span className="text-sm text-gray-600">{Number(task.progress ?? 0)}%</span>
+                        </div>
+                      </td>
                       <td className="px-4 py-4 text-sm text-gray-600">
                         {task.assigneeName || '-'}
                       </td>
@@ -402,6 +418,7 @@ const TaskListPage: React.FC = () => {
                       <p className="text-xs text-gray-600 mb-2">{task.description?.slice(0, 50) || '无描述'}...</p>
                       <div className="flex items-center justify-between text-xs text-gray-500">
                         <span>负责人: {task.assigneeName || '-'}</span>
+                        <span>进度: {Number(task.progress ?? 0)}%</span>
                         <span>截止: {formatDate(task.dueDate || '')}</span>
                       </div>
                     </div>
