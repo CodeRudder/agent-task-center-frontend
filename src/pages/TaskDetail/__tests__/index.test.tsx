@@ -202,6 +202,63 @@ describe('TaskDetail - BUG-05 状态操作按钮组（spec §2.3三态映射）'
     expect(screen.queryByTestId('detail-flow-start')).not.toBeInTheDocument();
   });
 
+  it('should_show_transition_invalid_message_with_nextStatuses_guide', async () => {
+    // BUG-03（V6.2 B池）：STATUS_TRANSITION_INVALID→error.message主文案+nextStatuses引导（§4.4口径）
+    mockedGetTask.mockResolvedValueOnce(mkTask({ status: 'in_progress' }));
+    mockedUpdateStatus.mockRejectedValueOnce({
+      response: {
+        status: 400,
+        data: {
+          error: {
+            code: 'STATUS_TRANSITION_INVALID',
+            message: '状态流转被拒绝',
+            details: [{ field: 'nextStatuses', message: 'todo' }],
+          },
+        },
+      },
+    });
+    renderPage();
+    fireEvent.click(await screen.findByTestId('detail-flow-complete'));
+
+    await waitFor(() => {
+      expect(message.error).toHaveBeenCalledWith('状态流转被拒绝，可先切换到 todo');
+    });
+  });
+
+  it('should_passthrough_generic_400_details_on_transition_failure', async () => {
+    // 非流转类400：apiError层透传details/message首条（BUG-03同一错误处理层）
+    mockedGetTask.mockResolvedValueOnce(mkTask({ status: 'in_progress' }));
+    mockedUpdateStatus.mockRejectedValueOnce({
+      response: {
+        status: 400,
+        data: {
+          error: {
+            code: 'VERSION_MISSING',
+            message: '任务版本信息缺失',
+            details: [{ field: 'expectedVersion', message: 'expectedVersion required' }],
+          },
+        },
+      },
+    });
+    renderPage();
+    fireEvent.click(await screen.findByTestId('detail-flow-complete'));
+
+    await waitFor(() => {
+      expect(message.error).toHaveBeenCalledWith('expectedVersion required');
+    });
+  });
+
+  it('should_show_rate_limit_dedicated_copy_on_transition_429', async () => {
+    mockedGetTask.mockResolvedValueOnce(mkTask({ status: 'in_progress' }));
+    mockedUpdateStatus.mockRejectedValueOnce({ response: { status: 429, data: {} } });
+    renderPage();
+    fireEvent.click(await screen.findByTestId('detail-flow-complete'));
+
+    await waitFor(() => {
+      expect(message.error).toHaveBeenCalledWith('请求过于频繁，请稍后重试');
+    });
+  });
+
   it('should_show_flow_button_when_nextStatuses_contains_target', async () => {
     mockedGetTask.mockResolvedValueOnce(
       mkTask({ status: 'in_progress', nextStatuses: ['completed'] })

@@ -24,6 +24,7 @@ import TaskService from '@/services/taskService';
 import type { Task, FinalTaskStatus, UpdateTaskStatusRequest } from '@/types/task';
 import { mapLegacyStatus } from '../../types/task';
 import { formatDate, getPriorityColor } from '../../utils/storage';
+import { isRateLimitError, extractBackendMessage, RATE_LIMIT_TOAST } from '@/utils/apiError';
 import CommentList from '../../components/Comment/CommentList';
 import { Modal } from '@/components/Modal';
 import TaskEditModal from '../../components/TaskEditModal';
@@ -115,7 +116,28 @@ const TaskDetail: React.FC = () => {
         await loadTask();
         return;
       }
-      message.error('状态流转失败，请重试');
+      // BUG-03（V6.2 B池）：429专属文案；非法流转后端400拦截，前端toast显示错误信息（spec §2.3）
+      if (isRateLimitError(error)) {
+        message.error(RATE_LIMIT_TOAST);
+        return;
+      }
+      // STATUS_TRANSITION_INVALID（§4.4）：error.message主文案+nextStatuses引导（原编辑modal口径迁移）；
+      // 其余400形态走apiError透传（details/message首条），无结构化信息回退通用兜底
+      const body = (
+        error as {
+          response?: {
+            data?: {
+              error?: { code?: string; message?: string; details?: Array<{ field?: string; message?: string }> };
+            };
+          };
+        }
+      ).response?.data;
+      if (body?.error?.code === 'STATUS_TRANSITION_INVALID') {
+        const nexts = (body.error?.details ?? []).find((d) => d.field === 'nextStatuses')?.message;
+        message.error(`${body.error?.message ?? '状态流转被拒绝'}${nexts ? `，可先切换到 ${nexts}` : ''}`);
+        return;
+      }
+      message.error(extractBackendMessage(error) ?? '状态流转失败，请重试');
     }
   };
 

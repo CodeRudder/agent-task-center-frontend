@@ -11,6 +11,7 @@ import { Textarea } from '@/components/Textarea';
 import { Select } from '@/components/Select';
 import { TaskPriority } from '@/types/task';
 import { isConflictError, getServerVersion } from '@/services/taskService';
+import { isRateLimitError, extractBackendMessage, RATE_LIMIT_TOAST } from '@/utils/apiError';
 import { useToast } from '@/hooks/useToast';
 import ToastContainer from '@/components/Toast';
 import { Upload, X } from 'lucide-react';
@@ -146,7 +147,13 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         return;
       }
       console.error('更新任务失败:', error);
-      showToast('更新任务失败，请重试', 'error');
+      // BUG-03（V6.2 B池）：429专属文案优先（走查单3.4/§0-4）；400字段级details透传（spec §2.3
+      // 取response message/details可读原文，禁JSON裸奔/Unknown error）；无结构化信息回退通用兜底
+      if (isRateLimitError(error)) {
+        showToast(RATE_LIMIT_TOAST, 'error');
+        return;
+      }
+      showToast(extractBackendMessage(error) ?? '更新任务失败，请重试', 'error');
     }
   };
 
