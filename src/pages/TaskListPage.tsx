@@ -11,7 +11,7 @@ import { Modal } from '@/components/Modal';
 import TaskCreateModal from '@/components/TaskCreateModal';
 import TaskEditModal from '@/components/TaskEditModal';
 import DeleteConfirmationDialog from '@/components/DeleteConfirmationDialog';
-import { TaskStatus, TaskPriority, Task } from '@/types/task';
+import { TaskStatus, TaskPriority, Task, mapLegacyStatus } from '@/types/task';
 import {
   Search,
   Plus,
@@ -21,7 +21,12 @@ import {
   Trash2,
   CheckSquare,
   Square,
+  Play,
+  CheckCircle,
 } from 'lucide-react';
+import { Dropdown, message } from 'antd';
+import TaskService from '@/services/taskService';
+import { RATE_LIMIT_TOAST, extractBackendMessage } from '@/utils/apiError';
 
 const TaskListPage: React.FC = () => {
   // 🔍 调试日志 - 组件开始渲染
@@ -123,6 +128,58 @@ const TaskListPage: React.FC = () => {
     } catch (error) {
       console.error('删除任务失败:', error);
     }
+  };
+
+  // BUG-05连带（designer对照表收敛点3/QA E8）：行溢出菜单按status显隐流转项——
+  // todo→[开始任务]、in_progress→[标记完成]、completed无流转项；编辑/删除=通用操作恒显。
+  // 与详情页按钮组同语义：同一PATCH /tasks/{id}/status端点+expectedVersion（矩阵权威在后端）
+  const buildRowMenuItems = (task: Task) => {
+    const normalized = mapLegacyStatus(task.status);
+    return [
+      { key: 'edit', icon: <Edit className="h-4 w-4" />, label: '编辑' },
+      ...(normalized === 'todo'
+        ? [{ key: 'start', icon: <Play className="h-4 w-4" />, label: '开始任务' }]
+        : []),
+      ...(normalized === 'in_progress'
+        ? [{ key: 'complete', icon: <CheckCircle className="h-4 w-4" />, label: '标记完成' }]
+        : []),
+      { key: 'delete', danger: true, icon: <Trash2 className="h-4 w-4" />, label: '删除' },
+    ];
+  };
+
+  const handleRowStatusTransition = async (task: Task, target: 'in_progress' | 'completed') => {
+    if (typeof task.version !== 'number') {
+      message.warning('任务版本信息未加载，请刷新后重试');
+      loadTasks();
+      return;
+    }
+    try {
+      await TaskService.updateTaskStatus(String(task.id), {
+        status: target,
+        expectedVersion: task.version,
+      });
+      message.success('状态已更新');
+      loadTasks(); // 状态徽章/菜单联动刷新（E8/D3不回退）
+    } catch (error) {
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (status === 429) {
+        message.error(RATE_LIMIT_TOAST); // BUG-03同层：429专属文案
+        return;
+      }
+      if (status === 409) {
+        message.warning('任务已被他人修改，已刷新，请重试');
+        loadTasks();
+        return;
+      }
+      message.error(extractBackendMessage(error) ?? '状态流转失败，请重试');
+    }
+  };
+
+  const handleRowMenuClick = (task: Task, key: string) => {
+    if (key === 'edit') handleEditTask(task.id);
+    else if (key === 'delete') handleDeleteTask(task.id);
+    else if (key === 'start') handleRowStatusTransition(task, 'in_progress');
+    else if (key === 'complete') handleRowStatusTransition(task, 'completed');
   };
 
   const getStatusText = (status: TaskStatus) => {
@@ -367,20 +424,22 @@ const TaskListPage: React.FC = () => {
                         {formatDate(task.createdAt)}
                       </td>
                       <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center gap-1">
+                        {/* BUG-05连带/QA E8：spec §2.1操作列=溢出菜单（⋮：编辑/开始/完成/删除） */}
+                        <Dropdown
+                          menu={{
+                            items: buildRowMenuItems(task),
+                            onClick: ({ key }) => handleRowMenuClick(task, key),
+                          }}
+                          trigger={['click']}
+                        >
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleEditTask(task.id)}
-                            leftIcon={<Edit className="h-4 w-4" />}
+                            aria-label={`任务操作菜单-${task.title}`}
+                            data-testid={`row-menu-${task.id}`}
+                            leftIcon={<MoreVertical className="h-4 w-4" />}
                           />
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDeleteTask(task.id)}
-                            leftIcon={<Trash2 className="h-4 w-4" />}
-                          />
-                        </div>
+                        </Dropdown>
                       </td>
                     </tr>
                   ))}
