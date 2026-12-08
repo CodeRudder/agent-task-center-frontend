@@ -20,6 +20,8 @@ import {
   ArrowLeftOutlined,
 } from '@ant-design/icons';
 import TaskService from '@/services/taskService';
+import useAuthStore from '@/stores/authStore';
+import { canWriteTask } from '@/utils/taskAccess';
 import Skeleton from '@/components/Skeleton';
 import type { Task, FinalTaskStatus, UpdateTaskStatusRequest } from '@/types/task';
 import { mapLegacyStatus } from '../../types/task';
@@ -142,6 +144,8 @@ const TaskDetail: React.FC = () => {
   };
 
   const { updateTask, loadTask: reloadTask } = useTaskStore();
+  // P3-01：写面谓词FE镜像（creator∨assignee∨admin）——非属主只读态，流转按钮隐藏403不可达
+  const { user } = useAuthStore();
   // V108-04修复：/tasks/:id/edit路由不存在（catch-all弹回首页）——编辑改弹TaskEditModal（与列表页同一PATCH组件）
   const [editModalOpen, setEditModalOpen] = useState(false);
   const { assigneeOptions, loadAssigneeOptions } = useAgentStore();
@@ -244,7 +248,8 @@ const TaskDetail: React.FC = () => {
   const flowTarget = normalizedStatus === 'completed' ? undefined : FLOW_TARGET[normalizedStatus];
   const flowAllowed =
     flowTarget !== undefined &&
-    (nextStatuses.length === 0 || nextStatuses.includes(flowTarget));
+    (nextStatuses.length === 0 || nextStatuses.includes(flowTarget)) &&
+    canWriteTask(user, task);
   const statusFlowNode =
     normalizedStatus === 'completed' ? (
       <span data-testid="detail-completed-marker" style={{ color: '#999', fontSize: 14 }}>
