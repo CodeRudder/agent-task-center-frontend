@@ -9,7 +9,6 @@ import {
   Space,
   Divider,
   message,
-  Spin,
   Avatar,
   Result,
 } from 'antd';
@@ -21,9 +20,11 @@ import {
   ArrowLeftOutlined,
 } from '@ant-design/icons';
 import TaskService from '@/services/taskService';
-import type { Task } from '@/types/task';
+import Skeleton from '@/components/Skeleton';
+import type { Task, FinalTaskStatus, UpdateTaskStatusRequest } from '@/types/task';
 import { mapLegacyStatus } from '../../types/task';
 import { formatDate, getPriorityColor } from '../../utils/storage';
+import { isRateLimitError, extractBackendMessage, RATE_LIMIT_TOAST } from '@/utils/apiError';
 import CommentList from '../../components/Comment/CommentList';
 import { Modal } from '@/components/Modal';
 import TaskEditModal from '../../components/TaskEditModal';
@@ -51,6 +52,14 @@ const getStatusText = (status: string): string => {
     completed: '已完成',
   };
   return textMap[normalized] || normalized;
+};
+
+// BUG-05（V6.2 B池，spec §2.3）：状态操作按钮组——todo→[开始任务]（主蓝）、in_progress→[标记完成]（绿）、
+// completed→无流转按钮+灰字完成时间。目标态=canonical流转映射；按钮可见性以后端nextStatuses为权威
+// （缺失时fallback放行，非法流转由后端400兜底——architect裁定禁FE硬编码流转矩阵）。
+const FLOW_TARGET: Record<Exclude<FinalTaskStatus, 'completed'>, FinalTaskStatus> = {
+  todo: 'in_progress',
+  in_progress: 'completed',
 };
 
 const TaskDetail: React.FC = () => {
@@ -81,6 +90,56 @@ const TaskDetail: React.FC = () => {
       setLoading(false);
     }
   }, [id, navigate]);
+
+  // BUG-05：详情页状态流转唯一入口（PATCH /tasks/{id}/status，§4）——版本取本地task（详情页自持
+  // task useState与store不同源）；成功setTask刷新（含completedAt/nextStatuses），409重拉自愈
+  const handleStatusTransition = async () => {
+    if (!task || typeof task.version !== 'number') {
+      message.warning('任务版本信息未加载，请刷新后重试');
+      loadTask();
+      return;
+    }
+    const normalized = mapLegacyStatus(task.status);
+    if (normalized === 'completed') return;
+    const payload: UpdateTaskStatusRequest = {
+      status: FLOW_TARGET[normalized],
+      expectedVersion: task.version,
+    };
+    try {
+      const updated = await TaskService.updateTaskStatus(String(task.id), payload);
+      setTask(updated);
+      message.success('状态已更新');
+    } catch (error) {
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (status === 409) {
+        message.warning('任务已被他人修改，已刷新最新版本，请重试');
+        await loadTask();
+        return;
+      }
+      // BUG-03（V6.2 B池）：429专属文案；非法流转后端400拦截，前端toast显示错误信息（spec §2.3）
+      if (isRateLimitError(error)) {
+        message.error(RATE_LIMIT_TOAST);
+        return;
+      }
+      // STATUS_TRANSITION_INVALID（§4.4）：error.message主文案+nextStatuses引导（原编辑modal口径迁移）；
+      // 其余400形态走apiError透传（details/message首条），无结构化信息回退通用兜底
+      const body = (
+        error as {
+          response?: {
+            data?: {
+              error?: { code?: string; message?: string; details?: Array<{ field?: string; message?: string }> };
+            };
+          };
+        }
+      ).response?.data;
+      if (body?.error?.code === 'STATUS_TRANSITION_INVALID') {
+        const nexts = (body.error?.details ?? []).find((d) => d.field === 'nextStatuses')?.message;
+        message.error(`${body.error?.message ?? '状态流转被拒绝'}${nexts ? `，可先切换到 ${nexts}` : ''}`);
+        return;
+      }
+      message.error(extractBackendMessage(error) ?? '状态流转失败，请重试');
+    }
+  };
 
   const { updateTask, loadTask: reloadTask } = useTaskStore();
   // V108-04修复：/tasks/:id/edit路由不存在（catch-all弹回首页）——编辑改弹TaskEditModal（与列表页同一PATCH组件）
@@ -131,10 +190,35 @@ const TaskDetail: React.FC = () => {
     }
   };
 
+  // BUG-02（V6.2 B池，spec §2.3）：详情加载态Skeleton骨架占位——禁spinner转圈（走查单场景一1.1：
+  // 进度区域Skeleton骨架灰条、数值位灰条占位，无空值闪断）。QA DOM探测锚点=skeleton testid+pulse类，
+  // 全程无.ant-spin-spinning节点
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: '100px 0' }}>
-        <Spin size="large" />
+      <div data-testid="task-detail-skeleton">
+        <div style={{ marginBottom: 24 }}>
+          <Skeleton width={96} height={32} />
+        </div>
+        <Card>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+            <Skeleton width={320} height={32} />
+            <Space>
+              <Skeleton width={72} height={32} />
+              <Skeleton width={72} height={32} />
+              <Skeleton width={72} height={32} />
+            </Space>
+          </div>
+          <Skeleton height={48} style={{ marginBottom: 16 }} />
+          <Skeleton height={48} style={{ marginBottom: 16 }} />
+          {/* 进度区骨架：进度条灰条+数值位灰条占位（防空值闪断） */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+            <Skeleton variant="rectangular" width={140} height={8} />
+            <Skeleton variant="text" width={48} height={16} />
+          </div>
+          <Skeleton height={48} style={{ marginBottom: 16 }} />
+          <Divider style={{ marginBottom: 16 }} />
+          <Skeleton height={120} variant="rectangular" />
+        </Card>
       </div>
     );
   }
@@ -153,6 +237,32 @@ const TaskDetail: React.FC = () => {
       />
     );
   }
+
+  // BUG-05：状态操作按钮组渲染节点（spec §2.3三态映射；nextStatuses为可见性权威，缺失fallback放行）
+  const normalizedStatus = mapLegacyStatus(task.status);
+  const nextStatuses: string[] = task.nextStatuses ?? [];
+  const flowTarget = normalizedStatus === 'completed' ? undefined : FLOW_TARGET[normalizedStatus];
+  const flowAllowed =
+    flowTarget !== undefined &&
+    (nextStatuses.length === 0 || nextStatuses.includes(flowTarget));
+  const statusFlowNode =
+    normalizedStatus === 'completed' ? (
+      <span data-testid="detail-completed-marker" style={{ color: '#999', fontSize: 14 }}>
+        已完成{task.completedAt ? ` · 完成时间 ${formatDate(task.completedAt)}` : ''}
+      </span>
+    ) : flowAllowed && normalizedStatus === 'todo' ? (
+      <Button type="primary" data-testid="detail-flow-start" onClick={handleStatusTransition}>
+        开始任务
+      </Button>
+    ) : flowAllowed ? (
+      <Button
+        data-testid="detail-flow-complete"
+        onClick={handleStatusTransition}
+        style={{ color: '#fff', backgroundColor: '#52c41a', borderColor: '#52c41a' }}
+      >
+        标记完成
+      </Button>
+    ) : null;
 
   return (
     <div>
@@ -183,6 +293,8 @@ const TaskDetail: React.FC = () => {
             >
               编辑
             </Button>
+            {/* BUG-05：状态操作按钮组（spec §2.3；completed态=灰字完成时间，无流转按钮） */}
+            {statusFlowNode}
             <Button
               danger
               icon={<DeleteOutlined />}

@@ -143,7 +143,8 @@ export interface StatusHistoryItem {
  * 更新任务状态请求参数
  */
 export interface UpdateTaskStatusRequest {
-  status: TaskStatus;
+  /** BUG-05（V6.2 B池）：终版3态含completed——FE legacy TaskStatus联合缺completed，详情页流转直发终态值 */
+  status: TaskStatus | FinalTaskStatus;
   reason?: string;
   /** 乐观锁版本号（§8.4 /status版本守卫；v1.0.6后端必填，缺失=400 VERSION_MISSING） */
   expectedVersion: number;

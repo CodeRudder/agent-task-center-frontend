@@ -1,0 +1,128 @@
+/**
+ * BUG-04（V6.2 B池，spec §2.1 TaskCard行结构）：任务列表"进度"列单测
+ * 六列硬性结构（标题·状态徽章·优先级·进度·截止·操作）+ 数值与详情页同口径Number(progress??0)
+ */
+import React from 'react';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import TaskListPage from '../TaskListPage';
+
+// jsdom补丁
+class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
+global.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+
+vi.mock('@/stores/taskStore', () => {
+  const state = {
+    tasks: [
+        {
+          id: 't-65',
+          title: '进度65任务',
+          description: '',
+          status: 'in_progress',
+          priority: 'high',
+          progress: 65,
+          version: 2,
+          tags: [],
+          attachments: [],
+          createdBy: 'u-1',
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+        {
+          id: 't-100',
+          title: '进度100任务',
+          description: '',
+          // 列表页沿用legacy 5态映射（done→已完成徽章，与QA走查观察一致）；completed归一属映射层职责，不在BUG-04范围
+          status: 'done',
+          priority: 'low',
+          progress: 100,
+          version: 3,
+          tags: [],
+          attachments: [],
+          createdBy: 'u-1',
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+        {
+          id: 't-0',
+          title: '进度缺省任务',
+          description: '',
+          status: 'todo',
+          priority: 'medium',
+          version: 1,
+          tags: [],
+          attachments: [],
+          createdBy: 'u-1',
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+    ],
+    isLoading: false,
+    pagination: { page: 1, pageSize: 20, total: 3, totalPages: 1 },
+    filters: {},
+    sorting: { sortBy: 'createdAt', sortOrder: 'desc' as const },
+    loadTasks: vi.fn(async () => {}),
+    setFilters: vi.fn(),
+    setSorting: vi.fn(),
+    deleteTask: vi.fn(async () => {}),
+  };
+  return { useTaskStore: Object.assign(() => state, { getState: () => state }) };
+});
+
+vi.mock('@/stores/agentStore', () => ({
+  useAgentStore: () => ({ assigneeOptions: [], loadAssigneeOptions: vi.fn(async () => {}) }),
+}));
+
+// 重弹窗桩件（本测试聚焦列表列结构）
+vi.mock('@/components/TaskCreateModal', () => ({ default: () => null }));
+vi.mock('@/components/TaskEditModal', () => ({ default: () => null }));
+vi.mock('@/components/DeleteConfirmationDialog', () => ({ default: () => null }));
+
+describe('TaskListPage - BUG-04 进度列（spec §2.1 TaskCard六列）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('should_render_progress_column_header_between_priority_and_due', () => {
+    const { container } = render(<TaskListPage />);
+    const headers = Array.from(container.querySelectorAll('thead th')).map((th) => th.textContent);
+    // 硬性行结构：标题·状态·优先级·进度·截止·操作（负责人/创建时间为既有扩展列，保留）
+    expect(headers.indexOf('优先级')).toBeLessThan(headers.indexOf('进度'));
+    expect(headers.indexOf('进度')).toBeLessThan(headers.indexOf('截止日期'));
+    expect(headers).toContain('进度');
+  });
+
+  it('should_render_progress_value_consistent_with_detail_page_semantics', () => {
+    const { container } = render(<TaskListPage />);
+    // 数值展示：65%/100%；缺省progress→0%（与详情页Number(progress??0)同口径）
+    expect(screen.getByText('65%')).toBeInTheDocument();
+    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(screen.getByText('0%')).toBeInTheDocument();
+    // 进度条宽度=数值（spec：64px条+百分比数字）
+    const bar = container.querySelector('[data-testid="task-progress-t-65"] .bg-blue-500');
+    expect(bar?.getAttribute('style')).toContain('65%');
+  });
+
+  it('should_keep_status_badge_linkage_untouched', () => {
+    // 不回退断言：状态徽章联动保持（桌面表格+移动卡片同渲→getAllByText）
+    render(<TaskListPage />);
+    expect(screen.getAllByText('进行中').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('已完成').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('待办').length).toBeGreaterThan(0);
+  });
+
+  it('should_show_progress_in_mobile_card_view_too', () => {
+    render(<TaskListPage />);
+    expect(screen.getByText(/进度: 65%/)).toBeInTheDocument();
+  });
+
+  it('should_keep_row_click_navigation_behavior', () => {
+    // 行点击进详情的既有行为不回退（mock href防jsdom导航报错）
+    const orig = window.location;
+    Object.defineProperty(window, 'location', { value: { ...orig, href: '' }, writable: true });
+    render(<TaskListPage />);
+    fireEvent.click(screen.getAllByText('进度65任务')[0]);
+    expect(String(window.location.href)).toContain('/tasks/t-65');
+    Object.defineProperty(window, 'location', { value: orig, writable: true });
+  });
+});
