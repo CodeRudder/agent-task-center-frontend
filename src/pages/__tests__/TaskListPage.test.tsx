@@ -3,9 +3,10 @@
  * 六列硬性结构（标题·状态徽章·优先级·进度·截止·操作）+ 数值与详情页同口径Number(progress??0)
  */
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import TaskListPage from '../TaskListPage';
+import { message } from 'antd';
 
 // jsdom补丁
 class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
@@ -73,6 +74,12 @@ vi.mock('@/stores/agentStore', () => ({
   useAgentStore: () => ({ assigneeOptions: [], loadAssigneeOptions: vi.fn(async () => {}) }),
 }));
 
+const mockedRowTransition = vi.fn();
+
+vi.mock('@/services/taskService', () => ({
+  default: { updateTaskStatus: (...args: unknown[]) => mockedRowTransition(...args) },
+}));
+
 // 重弹窗桩件（本测试聚焦列表列结构）
 vi.mock('@/components/TaskCreateModal', () => ({ default: () => null }));
 vi.mock('@/components/TaskEditModal', () => ({ default: () => null }));
@@ -124,5 +131,77 @@ describe('TaskListPage - BUG-04 进度列（spec §2.1 TaskCard六列）', () =>
     fireEvent.click(screen.getAllByText('进度65任务')[0]);
     expect(String(window.location.href)).toContain('/tasks/t-65');
     Object.defineProperty(window, 'location', { value: orig, writable: true });
+  });
+});
+
+
+// ==================== BUG-05连带/QA E8：列表行溢出菜单按status显隐 ====================
+describe('TaskListPage - BUG-05连带 E8 行溢出菜单联动（spec §2.1 ⋮：编辑/开始/完成/删除）', () => {
+  const openMenu = async (taskId: string) => {
+    fireEvent.click(screen.getByTestId(`row-menu-${taskId}`));
+    return screen.findByRole('menu');
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(message, 'success').mockImplementation(() => undefined);
+    vi.spyOn(message, 'error').mockImplementation(() => undefined);
+    vi.spyOn(message, 'warning').mockImplementation(() => undefined);
+  });
+
+  it('should_show_start_item_only_for_todo_row', async () => {
+    render(<TaskListPage />);
+    await openMenu('t-0'); // todo行
+    expect(screen.getByText('开始任务')).toBeInTheDocument();
+    expect(screen.queryByText('标记完成')).not.toBeInTheDocument();
+    // 通用操作恒显
+    expect(screen.getByText('编辑')).toBeInTheDocument();
+    expect(screen.getByText('删除')).toBeInTheDocument();
+  });
+
+  it('should_show_complete_item_only_for_in_progress_row', async () => {
+    render(<TaskListPage />);
+    await openMenu('t-65'); // in_progress行
+    expect(screen.getByText('标记完成')).toBeInTheDocument();
+    expect(screen.queryByText('开始任务')).not.toBeInTheDocument();
+  });
+
+  it('should_hide_both_transition_items_for_completed_legacy_done_row', async () => {
+    render(<TaskListPage />);
+    await openMenu('t-100'); // legacy done→completed归一，无流转项
+    expect(screen.queryByText('开始任务')).not.toBeInTheDocument();
+    expect(screen.queryByText('标记完成')).not.toBeInTheDocument();
+    expect(screen.getByText('编辑')).toBeInTheDocument();
+    expect(screen.getByText('删除')).toBeInTheDocument();
+  });
+
+  it('should_transition_via_status_endpoint_with_version_and_reload_list', async () => {
+    mockedRowTransition.mockResolvedValueOnce({});
+    render(<TaskListPage />);
+    await openMenu('t-65');
+    fireEvent.click(screen.getByText('标记完成'));
+
+    // 与详情页同语义：PATCH /tasks/{id}/status + expectedVersion乐观锁；成功后列表联动刷新
+    await screen.findByRole('menu'); // 菜单仍挂载，等待断言
+    await waitFor(() => {
+      expect(mockedRowTransition).toHaveBeenCalledWith('t-65', {
+        status: 'completed',
+        expectedVersion: 2,
+      });
+    });
+  });
+
+  it('should_passthrough_backend_details_on_transition_400', async () => {
+    mockedRowTransition.mockRejectedValueOnce({
+      response: { status: 400, data: { error: { message: '状态流转被拒绝' } } },
+    });
+    render(<TaskListPage />);
+    await openMenu('t-65');
+    fireEvent.click(screen.getByText('标记完成'));
+
+    await waitFor(() => {
+      // BUG-03同层：失败toast透传后端可读文案，非通用兜底
+      expect(message.error).toHaveBeenCalledWith('状态流转被拒绝');
+    });
   });
 });
