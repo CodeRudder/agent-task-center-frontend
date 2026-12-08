@@ -128,7 +128,6 @@ const TaskCreateModal: React.FC<TaskCreateModalProps> = ({ onClose }) => {
             { value: 'todo', label: '待办' },
             { value: 'in_progress', label: '进行中' },
             { value: 'completed', label: '已完成' },
-            { value: 'cancelled', label: '已取消' },
           ]}
           value={formData.status}
           onChange={(value) => setFormData({ ...formData, status: value as TaskStatus })}
