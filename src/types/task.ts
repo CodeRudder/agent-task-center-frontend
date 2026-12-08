@@ -161,7 +161,8 @@ export interface StatusHistoriesResponse {
 }
 
 export interface TaskFilters {
-  status?: TaskStatus;
+  /** V6.2 P2放宽：BE三态收敛后筛选值含completed（legacy联合缺该键） */
+  status?: TaskStatus | FinalTaskStatus;
   priority?: TaskPriority;
   assigneeId?: string;
   tags?: string[];

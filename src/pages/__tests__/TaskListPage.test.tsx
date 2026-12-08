@@ -33,8 +33,8 @@ vi.mock('@/stores/taskStore', () => {
           id: 't-100',
           title: '进度100任务',
           description: '',
-          // 列表页沿用legacy 5态映射（done→已完成徽章，与QA走查观察一致）；completed归一属映射层职责，不在BUG-04范围
-          status: 'done',
+          // P2回归回归锚（QA 394e2ff发现）：BE三态收敛后status="completed"，徽章map须归一取键，禁空白
+          status: 'completed',
           priority: 'low',
           progress: 100,
           version: 3,

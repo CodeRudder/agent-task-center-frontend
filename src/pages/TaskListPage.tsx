@@ -11,7 +11,7 @@ import { Modal } from '@/components/Modal';
 import TaskCreateModal from '@/components/TaskCreateModal';
 import TaskEditModal from '@/components/TaskEditModal';
 import DeleteConfirmationDialog from '@/components/DeleteConfirmationDialog';
-import { TaskStatus, TaskPriority, Task, mapLegacyStatus } from '@/types/task';
+import { TaskStatus, TaskPriority, Task, FinalTaskStatus, mapLegacyStatus } from '@/types/task';
 import {
   Search,
   Plus,
@@ -80,7 +80,7 @@ const TaskListPage: React.FC = () => {
   }, [searchTerm, setFilters, loadTasks]);
 
   const handleStatusFilter = (value: string) => {
-    setFilters({ status: value === 'all' ? undefined : (value as TaskStatus) });
+    setFilters({ status: value === 'all' ? undefined : (value as TaskStatus | FinalTaskStatus) });
     loadTasks();
   };
 
@@ -182,26 +182,26 @@ const TaskListPage: React.FC = () => {
     else if (key === 'complete') handleRowStatusTransition(task, 'completed');
   };
 
+  // P2回归修复（QA 394e2ff复验发现）：BE三态收敛后status="completed"在V4五态map无匹配键→徽章渲染空白。
+  // 经mapLegacyStatus归一后按终版3态取键，legacy值（done/review/blocked）同口径兼容不回退
   const getStatusText = (status: TaskStatus) => {
-    const statusMap: Record<TaskStatus, string> = {
+    const normalized = mapLegacyStatus(status);
+    const statusMap: Record<FinalTaskStatus, string> = {
       todo: '待办',
       in_progress: '进行中',
-      done: '已完成',
-      review: '审核中',
-      blocked: '已阻塞',
+      completed: '已完成',
     };
-    return statusMap[status];
+    return statusMap[normalized];
   };
 
   const getStatusColor = (status: TaskStatus) => {
-    const colorMap: Record<TaskStatus, string> = {
+    const normalized = mapLegacyStatus(status);
+    const colorMap: Record<FinalTaskStatus, string> = {
       todo: 'bg-gray-100 text-gray-800',
       in_progress: 'bg-blue-100 text-blue-800',
-      done: 'bg-green-100 text-green-800',
-      review: 'bg-yellow-100 text-yellow-800',
-      blocked: 'bg-red-100 text-red-800',
+      completed: 'bg-green-100 text-green-800',
     };
-    return colorMap[status];
+    return colorMap[normalized];
   };
 
   const getPriorityText = (priority: TaskPriority) => {
@@ -263,8 +263,7 @@ const TaskListPage: React.FC = () => {
                 { value: 'all', label: '所有状态' },
                 { value: 'todo', label: '待办' },
                 { value: 'in_progress', label: '进行中' },
-                { value: 'done', label: '已完成' },
-                { value: 'review', label: '审核中' },
+                { value: 'completed', label: '已完成' },
               ]}
               value={filters.status || 'all'}
               onChange={handleStatusFilter}
