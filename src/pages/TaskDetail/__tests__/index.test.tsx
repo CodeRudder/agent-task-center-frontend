@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { message } from 'antd';
@@ -20,6 +20,7 @@ import TaskDetail from '../index';
 import TaskService from '@/services/taskService';
 
 const mockedGetTask = vi.mocked(TaskService.getTask);
+const mockedUpdateStatus = vi.mocked(TaskService.updateTaskStatus);
 
 const renderPage = () =>
   render(
@@ -107,5 +108,106 @@ describe('TaskDetail - TD-003/T2 404-for-both中性页', () => {
     // F1A-4：垃圾id→400→与404同一中性页（无差异响应防探测），禁toast禁跳转
     expect(await screen.findByText(/任\s*务\s*不\s*存\s*在/)).toBeTruthy();
     expect(message.error).not.toHaveBeenCalled();
+  });
+});
+
+
+// ==================== BUG-2026-12-08-05（V6.2 B池，spec §2.3状态操作按钮组） ====================
+describe('TaskDetail - BUG-05 状态操作按钮组（spec §2.3三态映射）', () => {
+  const mkTask = (over: Partial<Task> = {}): Task => ({
+    id: 'uuid-1',
+    title: 'BUG-05流转测试任务',
+    description: 'spec§2.3按钮组',
+    status: 'todo',
+    priority: 'medium',
+    tags: [],
+    attachments: [],
+    createdBy: 'u-1',
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+    version: 3,
+    ...over,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(message, 'error').mockImplementation(() => undefined);
+    vi.spyOn(message, 'success').mockImplementation(() => undefined);
+    vi.spyOn(message, 'warning').mockImplementation(() => undefined);
+  });
+
+  it('should_render_start_button_for_todo_and_send_in_progress_via_status_endpoint', async () => {
+    mockedGetTask.mockResolvedValueOnce(mkTask({ status: 'todo' }));
+    mockedUpdateStatus.mockResolvedValueOnce(mkTask({ status: 'in_progress', progress: 10 }));
+    renderPage();
+
+    const btn = await screen.findByTestId('detail-flow-start');
+    expect(btn).toHaveTextContent('开始任务');
+    fireEvent.click(btn);
+
+    // 流转唯一入口=/status端点（§4），携带乐观锁expectedVersion；目标态=canonical流转
+    await waitFor(() => {
+      expect(mockedUpdateStatus).toHaveBeenCalledWith('uuid-1', {
+        status: 'in_progress',
+        expectedVersion: 3,
+      });
+    });
+    // 成功后按钮组切换为in_progress态（[标记完成]）
+    expect(await screen.findByTestId('detail-flow-complete')).toBeInTheDocument();
+    expect(screen.queryByTestId('detail-flow-start')).not.toBeInTheDocument();
+  });
+
+  it('should_render_complete_button_for_in_progress_and_send_completed_final_status', async () => {
+    mockedGetTask.mockResolvedValueOnce(mkTask({ status: 'in_progress', progress: 65 }));
+    mockedUpdateStatus.mockResolvedValueOnce(mkTask({ status: 'completed', progress: 100 }));
+    renderPage();
+
+    const btn = await screen.findByTestId('detail-flow-complete');
+    expect(btn).toHaveTextContent('标记完成');
+    fireEvent.click(btn);
+
+    await waitFor(() => {
+      expect(mockedUpdateStatus).toHaveBeenCalledWith('uuid-1', {
+        status: 'completed',
+        expectedVersion: 3,
+      });
+    });
+    expect(await screen.findByTestId('detail-completed-marker')).toBeInTheDocument();
+  });
+
+  it('should_render_no_flow_buttons_and_gray_completed_marker_when_completed', async () => {
+    mockedGetTask.mockResolvedValueOnce(
+      mkTask({ status: 'completed', progress: 100, completedAt: '2026-12-08T10:00:00Z' })
+    );
+    renderPage();
+
+    expect(await screen.findByTestId('detail-completed-marker')).toBeInTheDocument();
+    const marker = screen.getByTestId('detail-completed-marker');
+    expect(marker.textContent).toContain('已完成');
+    expect(marker.textContent).toContain('完成时间');
+    expect(screen.queryByTestId('detail-flow-start')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('detail-flow-complete')).not.toBeInTheDocument();
+    expect(mockedUpdateStatus).not.toHaveBeenCalled();
+  });
+
+  it('should_hide_flow_button_when_backend_nextStatuses_excludes_target', async () => {
+    // 后端矩阵为唯一权威（architect裁定）：nextStatuses不含目标态→按钮隐藏，禁FE硬编码放行
+    mockedGetTask.mockResolvedValueOnce(
+      mkTask({ status: 'in_progress', nextStatuses: ['todo'] })
+    );
+    renderPage();
+
+    await screen.findByText('BUG-05流转测试任务');
+    expect(screen.queryByTestId('detail-flow-complete')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('detail-flow-start')).not.toBeInTheDocument();
+  });
+
+  it('should_show_flow_button_when_nextStatuses_contains_target', async () => {
+    mockedGetTask.mockResolvedValueOnce(
+      mkTask({ status: 'in_progress', nextStatuses: ['completed'] })
+    );
+    renderPage();
+
+    expect(await screen.findByTestId('detail-flow-complete')).toBeInTheDocument();
   });
 });

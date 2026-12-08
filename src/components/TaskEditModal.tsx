@@ -9,7 +9,7 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { Textarea } from '@/components/Textarea';
 import { Select } from '@/components/Select';
-import { TaskStatus, TaskPriority } from '@/types/task';
+import { TaskPriority } from '@/types/task';
 import { isConflictError, getServerVersion } from '@/services/taskService';
 import { useToast } from '@/hooks/useToast';
 import ToastContainer from '@/components/Toast';
@@ -21,7 +21,7 @@ interface TaskEditModalProps {
 }
 
 const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
-  const { updateTask, updateTaskStatus, currentTask, loadTask, isLoading } = useTaskStore();
+  const { updateTask, currentTask, loadTask, isLoading } = useTaskStore();
   const { assigneeOptions, loadAssigneeOptions } = useAgentStore();
 
   // 自愈加载（v1.0.9 C-4成对）：弹窗挂载即拉负责人选项（直开场景兜底）
@@ -150,51 +150,9 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
     }
   };
 
-  // 状态流转：唯一入口走 /status 端点（§4），经store的updateTaskStatus
-  const handleStatusChange = async (newStatus: TaskStatus) => {
-    if (!currentTask) return;
-    try {
-      await updateTaskStatus(taskId, newStatus);
-      showToast('状态已更新', 'success');
-    } catch (error: any) {
-      // 409并发冲突（§8.4）：版本过期→刷新取新version，用户可直接重试（复用编辑路径模式）
-      if (isConflictError(error)) {
-        const v = getServerVersion(error);
-        showToast(`任务已被他人修改（当前版本 ${v ?? '未知'}），已刷新，请重试`, 'warning', 6000);
-        loadTask(taskId);
-        return;
-      }
-      // VERSION_MISSING前置拦截（store解析不到本地version时抛出）
-      if (!(error as any)?.response && (error as Error)?.message?.includes('请刷新')) {
-        showToast((error as Error).message, 'error', 6000);
-        loadTask(taskId);
-        return;
-      }
-      // STATUS_TRANSITION_INVALID（§4.4）：错误详情携带from/to/nextStatuses，前端拼引导文案，零硬编码
-      const body = error?.response?.data;
-      const details: Array<{ field: string; message: string }> = body?.error?.details ?? [];
-      const nexts = details.find((d) => d.field === 'nextStatuses')?.message;
-      const guide = nexts ? `，可先切换到 ${nexts}` : '';
-      const msg = `${body?.error?.message || '状态流转被拒绝'}${guide}`;
-      showToast(msg, 'warning', 6000);
-    }
-  };
-
-  // 流转选项口径（architect 11:26裁定）：
-  // 优先后端nextStatuses；缺失时fallback=TaskStatus枚举全集（全部可点），由后端400兜底。
-  // 严禁前端硬编码流转矩阵——矩阵唯一权威在后端（PM裁定）。
-  const statusOptions: Array<{ value: TaskStatus; label: string }> = (() => {
-    const labelOf: Record<TaskStatus, string> = {
-      todo: '待办',
-      in_progress: '进行中',
-      review: '评审中',
-      done: '已完成',
-      blocked: '已阻塞',
-    }; // 仅展示文案，非流转矩阵
-    const source = currentTask?.nextStatuses as TaskStatus[] | undefined;
-    const list = source && source.length > 0 ? source : (Object.keys(labelOf) as TaskStatus[]);
-    return list.map((st) => ({ value: st, label: labelOf[st] }));
-  })();
+  // BUG-05（V6.2 B池）：状态流转入口已收敛出编辑modal——唯一入口=详情页状态操作按钮组
+  // （spec §2.3三态映射，经PATCH /tasks/{id}/status §4端点）；modal不再提供状态下拉，
+  // completed经编辑modal改状态的边界一并收敛（BUG-2026-12-08-05）
 
   const handleAddTag = () => {
     const tag = tagInput.trim();
@@ -256,28 +214,18 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         rows={4}
       />
 
-      {/* 状态和优先级 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Select
-          label="状态流转"
-          options={statusOptions}
-          value={currentTask.status}
-          onChange={(value) => handleStatusChange(value as TaskStatus)}
-          placeholder="选择目标状态（仅允许合法流转）"
-        />
-
-        <Select
-          label="优先级"
-          options={[
-            { value: 'low', label: '低' },
-            { value: 'medium', label: '中' },
-            { value: 'high', label: '高' },
-            { value: 'urgent', label: '紧急' },
-          ]}
-          value={formData.priority}
-          onChange={(value) => setFormData({ ...formData, priority: value as TaskPriority })}
-        />
-      </div>
+      {/* 优先级（BUG-05：状态流转入口已收敛出编辑modal——详情页状态操作按钮组为唯一流转入口） */}
+      <Select
+        label="优先级"
+        options={[
+          { value: 'low', label: '低' },
+          { value: 'medium', label: '中' },
+          { value: 'high', label: '高' },
+          { value: 'urgent', label: '紧急' },
+        ]}
+        value={formData.priority}
+        onChange={(value) => setFormData({ ...formData, priority: value as TaskPriority })}
+      />
 
       {/* 进度（v5-task-edit-api §2.3：0-100） */}
       <div>

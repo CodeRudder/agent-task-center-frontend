@@ -130,6 +130,12 @@ describe('TaskEditModal - should_guard_edit_payload_per_v5_contract', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('should_not_render_status_flow_entry_per_bug05_convergence', () => {
+    // BUG-05（V6.2 B池）：流转入口收敛出编辑modal——详情页状态操作按钮组为唯一入口
+    render(<TaskEditModal taskId="t-1" onClose={vi.fn()} />);
+    expect(screen.queryByText('状态流转')).not.toBeInTheDocument();
+  });
+
   it('should_close_modal_on_successful_update', async () => {
     const onClose = vi.fn();
     mockUpdateTask.mockResolvedValue(baseTask);

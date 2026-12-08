@@ -21,7 +21,7 @@ import {
   ArrowLeftOutlined,
 } from '@ant-design/icons';
 import TaskService from '@/services/taskService';
-import type { Task } from '@/types/task';
+import type { Task, FinalTaskStatus, UpdateTaskStatusRequest } from '@/types/task';
 import { mapLegacyStatus } from '../../types/task';
 import { formatDate, getPriorityColor } from '../../utils/storage';
 import CommentList from '../../components/Comment/CommentList';
@@ -53,6 +53,14 @@ const getStatusText = (status: string): string => {
   return textMap[normalized] || normalized;
 };
 
+// BUG-05（V6.2 B池，spec §2.3）：状态操作按钮组——todo→[开始任务]（主蓝）、in_progress→[标记完成]（绿）、
+// completed→无流转按钮+灰字完成时间。目标态=canonical流转映射；按钮可见性以后端nextStatuses为权威
+// （缺失时fallback放行，非法流转由后端400兜底——architect裁定禁FE硬编码流转矩阵）。
+const FLOW_TARGET: Record<Exclude<FinalTaskStatus, 'completed'>, FinalTaskStatus> = {
+  todo: 'in_progress',
+  in_progress: 'completed',
+};
+
 const TaskDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -81,6 +89,35 @@ const TaskDetail: React.FC = () => {
       setLoading(false);
     }
   }, [id, navigate]);
+
+  // BUG-05：详情页状态流转唯一入口（PATCH /tasks/{id}/status，§4）——版本取本地task（详情页自持
+  // task useState与store不同源）；成功setTask刷新（含completedAt/nextStatuses），409重拉自愈
+  const handleStatusTransition = async () => {
+    if (!task || typeof task.version !== 'number') {
+      message.warning('任务版本信息未加载，请刷新后重试');
+      loadTask();
+      return;
+    }
+    const normalized = mapLegacyStatus(task.status);
+    if (normalized === 'completed') return;
+    const payload: UpdateTaskStatusRequest = {
+      status: FLOW_TARGET[normalized],
+      expectedVersion: task.version,
+    };
+    try {
+      const updated = await TaskService.updateTaskStatus(String(task.id), payload);
+      setTask(updated);
+      message.success('状态已更新');
+    } catch (error) {
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (status === 409) {
+        message.warning('任务已被他人修改，已刷新最新版本，请重试');
+        await loadTask();
+        return;
+      }
+      message.error('状态流转失败，请重试');
+    }
+  };
 
   const { updateTask, loadTask: reloadTask } = useTaskStore();
   // V108-04修复：/tasks/:id/edit路由不存在（catch-all弹回首页）——编辑改弹TaskEditModal（与列表页同一PATCH组件）
@@ -154,6 +191,32 @@ const TaskDetail: React.FC = () => {
     );
   }
 
+  // BUG-05：状态操作按钮组渲染节点（spec §2.3三态映射；nextStatuses为可见性权威，缺失fallback放行）
+  const normalizedStatus = mapLegacyStatus(task.status);
+  const nextStatuses: string[] = task.nextStatuses ?? [];
+  const flowTarget = normalizedStatus === 'completed' ? undefined : FLOW_TARGET[normalizedStatus];
+  const flowAllowed =
+    flowTarget !== undefined &&
+    (nextStatuses.length === 0 || nextStatuses.includes(flowTarget));
+  const statusFlowNode =
+    normalizedStatus === 'completed' ? (
+      <span data-testid="detail-completed-marker" style={{ color: '#999', fontSize: 14 }}>
+        已完成{task.completedAt ? ` · 完成时间 ${formatDate(task.completedAt)}` : ''}
+      </span>
+    ) : flowAllowed && normalizedStatus === 'todo' ? (
+      <Button type="primary" data-testid="detail-flow-start" onClick={handleStatusTransition}>
+        开始任务
+      </Button>
+    ) : flowAllowed ? (
+      <Button
+        data-testid="detail-flow-complete"
+        onClick={handleStatusTransition}
+        style={{ color: '#fff', backgroundColor: '#52c41a', borderColor: '#52c41a' }}
+      >
+        标记完成
+      </Button>
+    ) : null;
+
   return (
     <div>
       <div style={{ marginBottom: 24 }}>
@@ -183,6 +246,8 @@ const TaskDetail: React.FC = () => {
             >
               编辑
             </Button>
+            {/* BUG-05：状态操作按钮组（spec §2.3；completed态=灰字完成时间，无流转按钮） */}
+            {statusFlowNode}
             <Button
               danger
               icon={<DeleteOutlined />}
