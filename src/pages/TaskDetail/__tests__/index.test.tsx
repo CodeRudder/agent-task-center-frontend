@@ -268,3 +268,47 @@ describe('TaskDetail - BUG-05 状态操作按钮组（spec §2.3三态映射）'
     expect(await screen.findByTestId('detail-flow-complete')).toBeInTheDocument();
   });
 });
+
+
+// ==================== BUG-2026-12-08-02（V6.2 B池，spec §2.3加载态Skeleton） ====================
+describe('TaskDetail - BUG-02 详情加载态Skeleton占位（禁spinner）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('should_render_skeleton_placeholder_without_spinner_while_loading', () => {
+    // 永挂起promise=慢网模拟（走查单：GET /tasks/{id}注入3.5s延迟）
+    mockedGetTask.mockImplementationOnce(() => new Promise(() => undefined));
+    const { container } = renderPage();
+
+    // DOM探测口径：无.ant-spin-spinning；含skeleton/pulse类节点
+    expect(container.querySelector('.ant-spin-spinning')).toBeNull();
+    expect(screen.getByTestId('task-detail-skeleton')).toBeInTheDocument();
+    expect(
+      container.querySelectorAll('[data-testid="task-detail-skeleton"] .animate-pulse').length
+    ).toBeGreaterThan(5);
+    // 进度区灰条占位存在（bg-gray-200骨架节点，防空值闪断）
+    expect(container.querySelector('[data-testid="task-detail-skeleton"] .bg-gray-200')).not.toBeNull();
+  });
+
+  it('should_swap_skeleton_for_content_after_load_completes', async () => {
+    mockedGetTask.mockResolvedValueOnce({
+      id: 'uuid-1',
+      title: 'BUG-02加载态任务',
+      description: '',
+      status: 'todo',
+      priority: 'medium',
+      tags: [],
+      attachments: [],
+      createdBy: 'u-1',
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z',
+      version: 1,
+    });
+    renderPage();
+
+    expect(await screen.findByText('BUG-02加载态任务')).toBeInTheDocument();
+    expect(screen.queryByTestId('task-detail-skeleton')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('detail-flow-start')).toBeInTheDocument(); // todo态按钮组（BUG-05）就位
+  });
+});

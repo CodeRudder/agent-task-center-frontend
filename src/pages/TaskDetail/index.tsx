@@ -9,7 +9,6 @@ import {
   Space,
   Divider,
   message,
-  Spin,
   Avatar,
   Result,
 } from 'antd';
@@ -21,6 +20,7 @@ import {
   ArrowLeftOutlined,
 } from '@ant-design/icons';
 import TaskService from '@/services/taskService';
+import Skeleton from '@/components/Skeleton';
 import type { Task, FinalTaskStatus, UpdateTaskStatusRequest } from '@/types/task';
 import { mapLegacyStatus } from '../../types/task';
 import { formatDate, getPriorityColor } from '../../utils/storage';
@@ -190,10 +190,35 @@ const TaskDetail: React.FC = () => {
     }
   };
 
+  // BUG-02（V6.2 B池，spec §2.3）：详情加载态Skeleton骨架占位——禁spinner转圈（走查单场景一1.1：
+  // 进度区域Skeleton骨架灰条、数值位灰条占位，无空值闪断）。QA DOM探测锚点=skeleton testid+pulse类，
+  // 全程无.ant-spin-spinning节点
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: '100px 0' }}>
-        <Spin size="large" />
+      <div data-testid="task-detail-skeleton">
+        <div style={{ marginBottom: 24 }}>
+          <Skeleton width={96} height={32} />
+        </div>
+        <Card>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+            <Skeleton width={320} height={32} />
+            <Space>
+              <Skeleton width={72} height={32} />
+              <Skeleton width={72} height={32} />
+              <Skeleton width={72} height={32} />
+            </Space>
+          </div>
+          <Skeleton height={48} style={{ marginBottom: 16 }} />
+          <Skeleton height={48} style={{ marginBottom: 16 }} />
+          {/* 进度区骨架：进度条灰条+数值位灰条占位（防空值闪断） */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+            <Skeleton variant="rectangular" width={140} height={8} />
+            <Skeleton variant="text" width={48} height={16} />
+          </div>
+          <Skeleton height={48} style={{ marginBottom: 16 }} />
+          <Divider style={{ marginBottom: 16 }} />
+          <Skeleton height={120} variant="rectangular" />
+        </Card>
       </div>
     );
   }
