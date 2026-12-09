@@ -70,6 +70,16 @@ vi.mock('@/stores/taskStore', () => {
   return { useTaskStore: Object.assign(() => state, { getState: () => state }) };
 });
 
+// P3-01：authStore可变桩——默认u-1=fixture属主；非属主用例运行时切人
+const { mockUserRef } = vi.hoisted(() => ({
+  mockUserRef: {
+    current: { id: 'u-1', role: 'user' } as { id: string; role: string } | null,
+  },
+}));
+vi.mock('@/stores/authStore', () => ({
+  default: () => ({ user: mockUserRef.current }),
+}));
+
 vi.mock('@/stores/agentStore', () => ({
   useAgentStore: () => ({ assigneeOptions: [], loadAssigneeOptions: vi.fn(async () => {}) }),
 }));
@@ -137,6 +147,9 @@ describe('TaskListPage - BUG-04 进度列（spec §2.1 TaskCard六列）', () =>
 
 // ==================== BUG-05连带/QA E8：列表行溢出菜单按status显隐 ====================
 describe('TaskListPage - BUG-05连带 E8 行溢出菜单联动（spec §2.1 ⋮：编辑/开始/完成/删除）', () => {
+  beforeEach(() => {
+    mockUserRef.current = { id: 'u-1', role: 'user' }; // 默认属主
+  });
   const openMenu = async (taskId: string) => {
     fireEvent.click(screen.getByTestId(`row-menu-${taskId}`));
     return screen.findByRole('menu');
@@ -203,5 +216,27 @@ describe('TaskListPage - BUG-05连带 E8 行溢出菜单联动（spec §2.1 ⋮�
       // BUG-03同层：失败toast透传后端可读文案，非通用兜底
       expect(message.error).toHaveBeenCalledWith('状态流转被拒绝');
     });
+  });
+});
+
+
+// ==================== P3-01：非属主行菜单不显流转项 ====================
+describe('TaskListPage - P3-01 非属主行菜单只读（写面谓词镜像）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(message, 'success').mockImplementation(() => undefined);
+    vi.spyOn(message, 'error').mockImplementation(() => undefined);
+  });
+
+  it('should_hide_start_item_for_non_owner_but_keep_general_ops', async () => {
+    mockUserRef.current = { id: 'stranger-1', role: 'user' };
+    render(<TaskListPage />);
+    fireEvent.click(screen.getByTestId('row-menu-t-0')); // todo行
+    await screen.findByRole('menu');
+    expect(screen.queryByText('开始任务')).not.toBeInTheDocument();
+    expect(screen.queryByText('标记完成')).not.toBeInTheDocument();
+    // 通用操作恒显（候选2范围仅流转项）
+    expect(screen.getByText('编辑')).toBeInTheDocument();
+    expect(screen.getByText('删除')).toBeInTheDocument();
   });
 });

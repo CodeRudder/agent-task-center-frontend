@@ -26,9 +26,12 @@ import {
 } from 'lucide-react';
 import { Dropdown, message } from 'antd';
 import TaskService from '@/services/taskService';
+import useAuthStore from '@/stores/authStore';
+import { canWriteTask } from '@/utils/taskAccess';
 import { RATE_LIMIT_TOAST, extractBackendMessage } from '@/utils/apiError';
 
 const TaskListPage: React.FC = () => {
+  const { user } = useAuthStore(); // P3-01写面谓词镜像
   // 🔍 调试日志 - 组件开始渲染
   
   const [searchTerm, setSearchTerm] = useState('');
@@ -135,12 +138,14 @@ const TaskListPage: React.FC = () => {
   // 与详情页按钮组同语义：同一PATCH /tasks/{id}/status端点+expectedVersion（矩阵权威在后端）
   const buildRowMenuItems = (task: Task) => {
     const normalized = mapLegacyStatus(task.status);
+    // P3-01：开始/完成流转项叠加写面谓词闸（creator∨assignee∨admin）——非属主403不可达
+    const canTransitionRow = canWriteTask(user, task);
     return [
       { key: 'edit', icon: <Edit className="h-4 w-4" />, label: '编辑' },
-      ...(normalized === 'todo'
+      ...(normalized === 'todo' && canTransitionRow
         ? [{ key: 'start', icon: <Play className="h-4 w-4" />, label: '开始任务' }]
         : []),
-      ...(normalized === 'in_progress'
+      ...(normalized === 'in_progress' && canTransitionRow
         ? [{ key: 'complete', icon: <CheckCircle className="h-4 w-4" />, label: '标记完成' }]
         : []),
       { key: 'delete', danger: true, icon: <Trash2 className="h-4 w-4" />, label: '删除' },

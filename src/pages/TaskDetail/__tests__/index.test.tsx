@@ -19,6 +19,16 @@ vi.mock('../../../components/Comment/CommentList', () => ({
 import TaskDetail from '../index';
 import TaskService from '@/services/taskService';
 
+// P3-01：authStore可变桩——默认u-1=fixture属主（既有流转用例成立），非属主用例运行时切人
+const { mockUserRef } = vi.hoisted(() => ({
+  mockUserRef: {
+    current: { id: 'u-1', role: 'user' } as { id: string; role: string } | null,
+  },
+}));
+vi.mock('@/stores/authStore', () => ({
+  default: () => ({ user: mockUserRef.current }),
+}));
+
 const mockedGetTask = vi.mocked(TaskService.getTask);
 const mockedUpdateStatus = vi.mocked(TaskService.updateTaskStatus);
 
@@ -131,6 +141,7 @@ describe('TaskDetail - BUG-05 状态操作按钮组（spec §2.3三态映射）'
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUserRef.current = { id: 'u-1', role: 'user' }; // 默认属主，既有流转用例不回退
     vi.spyOn(message, 'error').mockImplementation(() => undefined);
     vi.spyOn(message, 'success').mockImplementation(() => undefined);
     vi.spyOn(message, 'warning').mockImplementation(() => undefined);
@@ -310,5 +321,45 @@ describe('TaskDetail - BUG-02 详情加载态Skeleton占位（禁spinner）', ()
     expect(await screen.findByText('BUG-02加载态任务')).toBeInTheDocument();
     expect(screen.queryByTestId('task-detail-skeleton')).not.toBeInTheDocument();
     expect(screen.queryByTestId('detail-flow-start')).toBeInTheDocument(); // todo态按钮组（BUG-05）就位
+  });
+});
+
+
+// ==================== P3-01（QA候选2立案）：非属主任务详情只读态 ====================
+describe('TaskDetail - P3-01 非属主只读态（写面谓词creator∨assignee∨admin镜像）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(message, 'error').mockImplementation(() => undefined);
+    vi.spyOn(message, 'success').mockImplementation(() => undefined);
+    vi.spyOn(message, 'warning').mockImplementation(() => undefined);
+  });
+
+  it('should_hide_flow_buttons_for_non_owner_role_user', async () => {
+    mockUserRef.current = { id: 'stranger-1', role: 'user' }; // 非属主非被指派非admin
+    mockedGetTask.mockResolvedValueOnce({
+      id: 'uuid-1', title: '只读态任务', description: '', status: 'todo',
+      priority: 'medium', tags: [], attachments: [], createdBy: 'u-1',
+      createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', version: 3,
+    } as unknown as Task);
+    renderPage();
+
+    expect(await screen.findByText('只读态任务')).toBeInTheDocument();
+    // 流转入口隐藏（403不可达）；只读渲染
+    expect(screen.queryByTestId('detail-flow-start')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('detail-flow-complete')).not.toBeInTheDocument();
+    expect(mockedUpdateStatus).not.toHaveBeenCalled();
+  });
+
+  it('should_show_flow_buttons_for_assignee_per_access_predicate', async () => {
+    mockUserRef.current = { id: 'agent-77', role: 'user' }; // 被指派人=写面谓词第二分支
+    mockedGetTask.mockResolvedValueOnce({
+      id: 'uuid-1', title: '被指派流转任务', description: '', status: 'todo',
+      priority: 'medium', tags: [], attachments: [], createdBy: 'u-1',
+      assigneeId: 'agent-77',
+      createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', version: 3,
+    } as unknown as Task);
+    renderPage();
+
+    expect(await screen.findByTestId('detail-flow-start')).toBeInTheDocument();
   });
 });
