@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Layout as AntLayout, Menu, Avatar, Dropdown, Button, Space } from 'antd';
+import NotificationBell from '@/components/Notification/NotificationBell';
 import {
   HomeOutlined,
   TagsOutlined,
@@ -182,6 +183,9 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
               Ctrl+K
             </span>
           </Button>
+
+          {/* 通知中心入口 (designer稿§2: 铃铛全角色可见) */}
+          <NotificationBell />
 
           <Dropdown
             menu={{ items: userMenuItems, onClick: handleUserMenuClick }}
