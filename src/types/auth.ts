@@ -16,14 +16,15 @@ export enum PasswordStrength {
 export interface LoginCredentials {
   email: string;
   password: string;
-  rememberMe?: boolean;
+  // B4（architect 18:36裁定）：rememberMe移出wire类型——BE LoginDto白名单无此键，
+  // forbidNonWhitelisted下真传即400；记忆邮箱为纯本地UI行为（Login页localStorage）。
 }
 
 export interface LoginResponse {
   accessToken: string;
-  refreshToken: string;
+  refreshToken?: string;
   user: User;
-  expiresIn: number;
+  expiresIn?: number;
 }
 
 export interface User {

@@ -250,11 +250,13 @@ describe('Login - Hotfix a5adef9 Regression Guards', () => {
   });
 
   it('should_use_POST_method_for_login_api', () => {
+    // B4归一：canonical实现移至authService.ts（auth.service.ts为re-export桥），
+    // 回归守卫改为锚定canonical文件。
     const content = fs.readFileSync(
-      path.join(__dirname, '..', '..', '..', 'services', 'auth.service.ts'),
+      path.join(__dirname, '..', '..', '..', 'services', 'authService.ts'),
       'utf-8',
     );
-    expect(content).toMatch(/api\.post.*auth\/login/);
-    expect(content).not.toMatch(/api\.get.*auth\/login/);
+    expect(content).toMatch(/apiClient\.post.*auth\/login/);
+    expect(content).not.toMatch(/apiClient\.get.*auth\/login/);
   });
 });

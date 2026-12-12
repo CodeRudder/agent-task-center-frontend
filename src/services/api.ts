@@ -72,32 +72,15 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
 
-      try {
-        const refreshToken = localStorage.getItem('refreshToken');
-        if (refreshToken) {
-          const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-            refreshToken,
-          });
-
-          // 兼容V5信封 {success, data:{accessToken}} 与旧裸 {accessToken}
-          const { accessToken } = unwrapEnvelope<{ accessToken?: string }>(response.data);
-          if (!accessToken) throw new Error('refresh响应缺少accessToken');
-          localStorage.setItem('accessToken', accessToken);
-
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-          }
-
-          return apiClient(originalRequest);
-        }
-      } catch (refreshError) {
+      {
+        // B4裁决：/auth/refresh为幻影端点（BE零实现404），refreshToken分支删除——
+        // 401统一走会话过期重定向（V5登录规格1.4：提示条+回跳原路径）
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
-        // V5登录规格1.4：会话过期登出→登录页提示条+回跳原路径
         const currentPath = window.location.pathname;
         const query = currentPath === '/login' ? '' : `?redirect=${encodeURIComponent(currentPath)}&expired=1`;
         window.location.href = `/login${query}`;
-        return Promise.reject(refreshError);
+        return Promise.reject(error);
       }
     }
 

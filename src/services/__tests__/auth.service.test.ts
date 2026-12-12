@@ -1,99 +1,52 @@
+/**
+ * B4归一后auth服务契约测试（原幻影端点用例删除：register/refreshToken/logout POST）
+ * 归一基准：authService.ts=canonical，本文件测auth.service.ts桥（re-export薄壳）。
+ */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { authService } from '../auth.service'
-import api from '../api'
+import { AuthService } from '../authService'
 
-vi.mock('../api')
+vi.mock('../api', () => ({
+  default: {
+    post: vi.fn(),
+    get: vi.fn(),
+  },
+  getWithETag: vi.fn(),
+}))
 
-describe('authService', () => {
+import apiClient from '../api'
+
+describe('authService（B4归一桥）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
   })
 
   describe('login', () => {
-    it('should call API with correct credentials', async () => {
-      const mockResponse = {
-        accessToken: 'test-token',
-        user: { id: 1, email: 'test@example.com', name: 'Test', role: 'admin' },
-      }
-      // V5后端统一信封格式 {success, data}，service层解包data
-      vi.mocked(api.post).mockResolvedValue({
-        data: { success: true, data: mockResponse },
+    it('应调用POST /auth/login并解信封', async () => {
+      const mocked = apiClient.post as any
+      mocked.mockResolvedValueOnce({
+        data: { success: true, data: { accessToken: 'tok', user: { id: 1 } } },
       })
-
-      const result = await authService.login({
-        email: 'test@example.com',
-        password: 'password123',
-      })
-
-      expect(api.post).toHaveBeenCalledWith('/auth/login', {
-        email: 'test@example.com',
-        password: 'password123',
-      })
-      expect(result).toEqual(mockResponse)
-    })
-  })
-
-  describe('register', () => {
-    it('should call API with correct registration data', async () => {
-      const mockResponse = {
-        accessToken: 'test-token',
-        user: { id: 1, email: 'new@example.com', name: 'New User', role: 'user' },
-      }
-      vi.mocked(api.post).mockResolvedValue({ data: mockResponse })
-
-      const result = await authService.register({
-        email: 'new@example.com',
-        password: 'password123',
-        name: 'New User',
-      })
-
-      expect(api.post).toHaveBeenCalledWith('/auth/register', {
-        email: 'new@example.com',
-        password: 'password123',
-        name: 'New User',
-      })
-      expect(result).toEqual(mockResponse)
-    })
-  })
-
-  describe('refreshToken', () => {
-    it('should refresh access token', async () => {
-      const mockResponse = { accessToken: 'new-token' }
-      vi.mocked(api.post).mockResolvedValue({ data: mockResponse })
-
-      const result = await authService.refreshToken('refresh-token')
-
-      expect(api.post).toHaveBeenCalledWith('/auth/refresh', {
-        refreshToken: 'refresh-token',
-      })
-      expect(result).toEqual(mockResponse)
+      const res = await authService.login({ email: 'a@b.c', password: 'x' })
+      expect(mocked).toHaveBeenCalledWith('/auth/login', { email: 'a@b.c', password: 'x' })
+      expect(res.accessToken).toBe('tok')
     })
   })
 
   describe('getCurrentUser', () => {
-    it('should fetch current user data', async () => {
-      const mockUser = {
-        id: 1,
-        email: 'test@example.com',
-        name: 'Test User',
-        role: 'admin',
-      }
-      vi.mocked(api.get).mockResolvedValue({ data: mockUser })
-
-      const result = await authService.getCurrentUser()
-
-      expect(api.get).toHaveBeenCalledWith('/auth/me')
-      expect(result).toEqual(mockUser)
+    it('应调用GET /auth/profile（B4修正：原/auth/me幻影404）', async () => {
+      const mocked = apiClient.get as any
+      mocked.mockResolvedValueOnce({
+        data: { success: true, data: { id: 1, email: 'a@b.c', name: 'u', role: 'admin' } },
+      })
+      const user = await authService.getCurrentUser()
+      expect(mocked).toHaveBeenCalledWith('/auth/profile')
+      expect(user.email).toBe('a@b.c')
     })
   })
 
-  describe('logout', () => {
-    it('should call logout endpoint', async () => {
-      vi.mocked(api.post).mockResolvedValue({})
-
-      await authService.logout()
-
-      expect(api.post).toHaveBeenCalledWith('/auth/logout')
-    })
+  it('归一锚：桥getCurrentUser与canonical同引用（login为兼容类型桥接包装）', () => {
+    expect(authService.getCurrentUser).toBe(AuthService.getCurrentUser)
   })
 })
