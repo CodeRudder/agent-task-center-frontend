@@ -3,9 +3,10 @@
  */
 import React, { useEffect } from 'react';
 import { Drawer, Tabs, Button, Popconfirm } from 'antd';
-import { CheckOutlined } from '@ant-design/icons';
+import { CheckOutlined, SettingOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useNotificationStore } from '@/stores/notification.store';
+import { useNotificationPrefsStore } from '@/stores/notificationPrefs.store';
 import { useToast } from '@/hooks/useToast';
 import NotificationList from './NotificationList';
 
@@ -17,6 +18,8 @@ export interface NotificationDrawerProps {
 const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, onClose }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const frozen = useNotificationPrefsStore((s) => s.frozen);
+  const dnd = useNotificationPrefsStore((s) => s.prefs?.dnd);
   const {
     items,
     total,
@@ -84,6 +87,11 @@ const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, onClose }
     navigate('/notifications');
   };
 
+  const handleOpenSettings = () => {
+    onClose();
+    navigate('/settings/notifications'); // v113 §1.1入口A(主): Drawer底部→唯一设置承载面
+  };
+
   const handleErrorRetry = () => {
     loadList();
   };
@@ -105,6 +113,15 @@ const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, onClose }
         </Popconfirm>
       }
     >
+      {/* AC-P5: 免打扰生效提示条(操作不受限, 仅角标冻结语义提示) */}
+      {frozen && dnd && (
+        <div
+          style={{ margin: '8px 0', padding: '8px 12px', background: '#EFF6FF', borderRadius: 8, color: '#1D4ED8', fontSize: 13 }}
+          data-testid="dnd-banner"
+        >
+          🌙 免打扰中 {dnd.start}–{dnd.end} · {dnd.muteHighPriority ? '高优已静默' : '高优提醒继续'}
+        </div>
+      )}
       <Tabs
         activeKey={status === 'unread' ? 'unread' : 'all'}
         onChange={(k) => setStatus(k as 'all' | 'unread')}
@@ -131,7 +148,10 @@ const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, onClose }
         onDelete={handleDelete}
         onLoadMore={() => loadList({}, true)}
       />
-      <div style={{ textAlign: 'center', padding: 12, borderTop: '1px solid #F3F4F6' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 12, borderTop: '1px solid #F3F4F6' }}>
+        <Button type="link" icon={<SettingOutlined />} onClick={handleOpenSettings} data-testid="notification-settings-link">
+          通知设置
+        </Button>
         <Button type="link" onClick={handleViewAll}>
           查看全部通知 →
         </Button>

@@ -13,6 +13,8 @@ export interface Comment {
   user?: {
     id: string;
     name: string;
+    username?: string; // AC-8/API-12：toUserSummary六字段投影含username（作者||链降级锚）
+    displayName?: string; // issue#3：BE User实体字段为displayName（无name），作者显示名优先读此字段
     avatar?: string;
   };
 }
@@ -63,7 +65,12 @@ const mapComment = (raw: RawComment): Comment => ({
     ? {
         id: String(asRecord(raw.author).id ?? ''),
         name: String(asRecord(raw.author).username ?? asRecord(raw.author).name ?? '未知用户'),
-        avatar: asRecord(raw.author).avatar as string | undefined,
+        // AC-8/BUG-2026-12-12-01（QA 10:42 FAIL修复）：透传toUserSummary六字段投影中的
+        // displayName/username——缺此接线则渲染层displayName||username恒undefined→作者恒「未知用户」
+        username: asRecord(raw.author).username as string | undefined,
+        displayName: asRecord(raw.author).displayName as string | undefined,
+        // BE实体字段=avatarUrl（col avatar_url），avatar为兼容旧契约兜底
+        avatar: (asRecord(raw.author).avatarUrl ?? asRecord(raw.author).avatar) as string | undefined,
       }
     : undefined,
 });

@@ -18,6 +18,7 @@ const TaskTemplates = React.lazy(() => import('@/pages/TaskTemplates'));
 const UserManagementPage = React.lazy(() => import('@/pages/user/UserManagementPage'));
 const AgentLoadSummary = React.lazy(() => import('@/pages/AgentLoadSummary'));
 const NotificationsPage = React.lazy(() => import('@/pages/Notifications'));
+const NotificationPreferencesPage = React.lazy(() => import('@/pages/Settings'));
 import ToastContainer from '@/components/Toast';
 import Layout from '@/components/Layout';
 
@@ -179,6 +180,16 @@ function App() {
           element={
             <ProtectedRoute>
               <NotificationsPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* 通知偏好设置 (v1.0.15; 全角色, JWT鉴权) */}
+        <Route
+          path="/settings/notifications"
+          element={
+            <ProtectedRoute>
+              <NotificationPreferencesPage />
             </ProtectedRoute>
           }
         />

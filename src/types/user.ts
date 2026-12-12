@@ -137,6 +137,17 @@ export interface UserListItem {
 }
 
 /**
+ * @mention候选（issue#3 v1.0.16预研 dev2草案）
+ * 契约=GET /users/mentions（BE仅JwtAuth无@Roles，isActive=true服务端过滤，零PII三字段）
+ * 线上形状：全局TransformInterceptor信封 {success, data: MentionCandidate[]}（data为裸数组）
+ */
+export interface MentionCandidate {
+  id: string;
+  username: string;
+  displayName: string;
+}
+
+/**
  * 用户列表查询参数
  */
 export interface UserListParams {
