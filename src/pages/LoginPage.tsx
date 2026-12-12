@@ -35,7 +35,7 @@ export default function LoginPage() {
     clearError();
 
     try {
-      await login(email, password, rememberMe);
+      await login(email, password); // B4: rememberMe不再透传（纯本地邮箱记忆UI）
       showToast('登录成功', 'success');
       navigate('/');
     } catch (error: any) {

@@ -1,9 +1,12 @@
 /**
- * 认证状态管理
+ * 认证状态管理（B4死码清除版）
+ * 删除：refreshToken/loadSessions/logoutSession/logoutOtherSessions四死方法+
+ * sessions状态+rememberMe/refreshToken分支（BE无对应端点，B4裁决architect 19:32 PM采信）。
+ * logout改纯本地清token（原POST /auth/logout为幻影404，Layout吞错路径）。
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { User, UserRole, Session } from '@/types';
+import { User, UserRole } from '@/types';
 import AuthService from '@/services/authService';
 
 interface AuthState {
@@ -12,41 +15,31 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
-  sessions: Session[];
 
   // Actions
-  login: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
-  logout: () => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => void;
   getCurrentUser: () => Promise<void>;
-  refreshToken: () => Promise<void>;
   clearError: () => void;
-  loadSessions: () => Promise<void>;
-  logoutSession: (sessionId: string) => Promise<void>;
-  logoutOtherSessions: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       // 初始状态
       user: null,
       isAuthenticated: false,
       isLoading: false,
       error: null,
-      sessions: [],
 
       // 登录
-      login: async (email: string, password: string, rememberMe = false) => {
-        
+      login: async (email: string, password: string) => {
         set({ isLoading: true, error: null });
         try {
           const response = await AuthService.login({ email, password });
 
-          // 保存Token
+          // 保存Token（B4：BE login不返回refreshToken，rememberMe分支删除）
           localStorage.setItem('accessToken', response.accessToken);
-          if (rememberMe) {
-            localStorage.setItem('refreshToken', response.refreshToken);
-          }
 
           set({
             user: response.user,
@@ -55,14 +48,7 @@ export const useAuthStore = create<AuthState>()(
             error: null,
           });
         } catch (error: any) {
-          console.error('🔍 ========== authStore.login ERROR ==========');
-          console.error('🔍 error:', error);
-          console.error('🔍 error.response:', error.response);
-          console.error('🔍 error.message:', error.message);
-          
           const errorMessage = error.response?.data?.message || '登录失败';
-          console.error('🔍 errorMessage:', errorMessage);
-          
           set({
             isLoading: false,
             error: errorMessage,
@@ -71,22 +57,16 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
-      // 登出
-      logout: async () => {
-        set({ isLoading: true });
-        try {
-          await AuthService.logout();
-        } catch (error) {
-          console.error('Logout error:', error);
-        } finally {
-          set({
-            user: null,
-            isAuthenticated: false,
-            isLoading: false,
-            error: null,
-            sessions: [],
-          });
-        }
+      // 登出（B4：纯本地清token+状态，无服务端调用）
+      logout: () => {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        set({
+          user: null,
+          isAuthenticated: false,
+          isLoading: false,
+          error: null,
+        });
       },
 
       // 获取当前用户
@@ -109,64 +89,9 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
-      // 刷新Token
-      refreshToken: async () => {
-        const refreshToken = localStorage.getItem('refreshToken');
-        if (!refreshToken) {
-          throw new Error('No refresh token available');
-        }
-
-        try {
-          const response = await AuthService.refreshToken(refreshToken);
-          localStorage.setItem('accessToken', response.accessToken);
-        } catch (error) {
-          // Token刷新失败，需要重新登录
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
-          set({
-            user: null,
-            isAuthenticated: false,
-          });
-          throw error;
-        }
-      },
-
       // 清除错误
       clearError: () => {
         set({ error: null });
-      },
-
-      // 加载会话列表
-      loadSessions: async () => {
-        try {
-          const sessions = await AuthService.getSessions();
-          set({ sessions });
-        } catch (error) {
-          console.error('Error loading sessions:', error);
-        }
-      },
-
-      // 登出指定会话
-      logoutSession: async (sessionId: string) => {
-        try {
-          await AuthService.logoutSession(sessionId);
-          const { sessions } = get();
-          set({ sessions: sessions.filter(s => s.id !== sessionId) });
-        } catch (error) {
-          console.error('Error logging out session:', error);
-          throw error;
-        }
-      },
-
-      // 登出所有其他会话
-      logoutOtherSessions: async () => {
-        try {
-          await AuthService.logoutOtherSessions();
-          await get().loadSessions();
-        } catch (error) {
-          console.error('Error logging out other sessions:', error);
-          throw error;
-        }
       },
     }),
     {
