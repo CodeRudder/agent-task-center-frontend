@@ -4,6 +4,7 @@
  * 提供用户、角色、权限相关的API调用
  */
 import apiClient from './api';
+import { unwrapEnvelope } from '@/types/api';
 import {
   UserListParams,
   UserListResponse,
@@ -17,6 +18,7 @@ import {
   UserStatistics,
   RoleStatistics,
   UserOperationLog,
+  MentionCandidate,
 } from '@/types/user';
 
 /**
@@ -35,6 +37,38 @@ export class UserService {
       params,
     });
     return response.data;
+  }
+
+
+  // ===================== issue#3 @mention候选（v1.0.16预研，dev2草案） =====================
+
+  /** mention候选60s TTL模块级缓存（候裁项：architect v1.0.16终裁案含"FE 60s缓存建议"，不采纳则删本段及reset） */
+  private static mentionCache: { at: number; data: MentionCandidate[] } | null = null;
+  private static readonly MENTION_CACHE_TTL_MS = 60_000;
+
+  /** 测试与缓存失效辅助：清空mention候选缓存 */
+  static resetMentionCandidatesCache(): void {
+    UserService.mentionCache = null;
+  }
+
+  /**
+   * 获取@mention候选清单
+   * 数据源=GET /users/mentions（dev1预研草案端点）：
+   * - 仅JwtAuth无@Roles → 普通用户可用（修复v1.0.14 GET /users admin-only 403致选择器恒空）
+   * - BE仅返回 id/username/displayName 三字段（零PII），isActive=true服务端过滤
+   * 线上形状={success,...,data:[...]}信封（TransformInterceptor全局包裹）——
+   * 必须unwrapEnvelope后取数组；v1.0.14直读res.users恒undefined系候选恒空的第3处错配（信封+形状）
+   */
+  static async getMentionCandidates(): Promise<MentionCandidate[]> {
+    const cached = UserService.mentionCache;
+    if (cached && Date.now() - cached.at < UserService.MENTION_CACHE_TTL_MS) {
+      return cached.data;
+    }
+    const response = await apiClient.get('/users/mentions');
+    const list = unwrapEnvelope<MentionCandidate[]>(response.data);
+    const data = Array.isArray(list) ? list : [];
+    UserService.mentionCache = { at: Date.now(), data };
+    return data;
   }
 
   /**

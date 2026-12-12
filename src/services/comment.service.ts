@@ -13,6 +13,8 @@ export interface Comment {
   user?: {
     id: string;
     name: string;
+    username?: string; // AC-8/API-12：toUserSummary六字段投影含username（作者||链降级锚）
+    displayName?: string; // issue#3：BE User实体字段为displayName（无name），作者显示名优先读此字段
     avatar?: string;
   };
 }
