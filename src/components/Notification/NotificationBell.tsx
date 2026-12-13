@@ -18,6 +18,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { NotificationType } from '@/types';
 import NotificationDrawer from './NotificationDrawer';
 import NotificationSseClient, { SseStatus } from '@/services/notification-sse';
+import { PollLeader } from '@/services/poll-leader';
 
 const FALLBACK_POLL_INTERVAL_MS = 60_000;
 const DND_TICK_INTERVAL_MS = 20_000;
@@ -36,14 +37,25 @@ const NotificationBell: React.FC = () => {
   const clientRef = useRef<NotificationSseClient | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const statusRef = useRef<SseStatus>('connecting');
+  // v1.0.20 429收窄方案c: 多tab轮询归一（leader单定时器+count广播, follower零网络）
+  const pollLeaderRef = useRef<PollLeader | null>(null);
+  const ownNeedRef = useRef(false); // 本tab自身需要fallback轮询（SSE非live）
 
   // fallback轮询开关(透明降级, 设计稿§4: 用户无感知); DND冻结期轮询同样不刷角标(AC-P5)
+  // 方案c: 单次tick（取数+广播角标）; leader唯一执行, follower零网络消费（N tab→1请求/60s, AC-429-1）
+  const tickOnce = useCallback(() => {
+    if (useNotificationPrefsStore.getState().frozen) return;
+    void Promise.resolve(loadUnreadCount()).then(() => {
+      pollLeaderRef.current?.notifyCount(useNotificationStore.getState().unreadCount);
+    });
+  }, [loadUnreadCount]);
+
   const startPolling = useCallback(() => {
     if (pollTimerRef.current) return;
-    pollTimerRef.current = setInterval(() => {
-      if (!useNotificationPrefsStore.getState().frozen) void loadUnreadCount();
-    }, FALLBACK_POLL_INTERVAL_MS);
-  }, [loadUnreadCount]);
+    // 方案c权限闸: 仅leader（或降级模式本tab恒leader）持有定时器; follower零网络消费leader广播
+    if (pollLeaderRef.current && !pollLeaderRef.current.isLeader) return;
+    pollTimerRef.current = setInterval(tickOnce, FALLBACK_POLL_INTERVAL_MS);
+  }, [tickOnce]);
 
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current) clearInterval(pollTimerRef.current);
@@ -54,11 +66,16 @@ const NotificationBell: React.FC = () => {
     (status: SseStatus) => {
       statusRef.current = status;
       if (status === 'live') {
-        stopPolling();
+        ownNeedRef.current = false;
+        pollLeaderRef.current?.setFollowerNeed(false);
         // 重连成功→全量拉取(契约: 无Last-Event-ID续传); DND冻结期跳过(AC-P5, 解冻时AC-P6恢复)
         if (!useNotificationPrefsStore.getState().frozen) void loadUnreadCount();
+        // 停轮询决策经need聚合: 本tab撤need后若仍无follower需求→leader停表（回调内stopPolling幂等）
+        if (!pollLeaderRef.current?.hasFollowerNeed()) stopPolling();
       } else if (status === 'fallback') {
-        startPolling();
+        ownNeedRef.current = true;
+        pollLeaderRef.current?.setFollowerNeed(true); // 跨tab声明需求（leader代轮询）
+        startPolling(); // leader身份直接轮询; follower此调用为幂等占位（无定时器权, 由leader广播供数）
       }
     },
     [loadUnreadCount, startPolling, stopPolling],
@@ -74,6 +91,38 @@ const NotificationBell: React.FC = () => {
     }, DND_TICK_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [token, loadUnreadCount]);
+
+  // v1.0.20 方案c: poll-leader生命周期（选主/心跳/接管/广播）; 无BroadcastChannel→降级per-tab(本tab即leader)
+  useEffect(() => {
+    if (!token) return undefined;
+    const pl = new PollLeader();
+    pollLeaderRef.current = pl;
+    pl.start({
+      onBecomeLeader: () => {
+        // 获得唯一轮询权: 本tab需要fallback（SSE非live）时开表; SSE live则不空转
+        if (ownNeedRef.current || statusRef.current !== 'live') {
+          startPolling();
+          tickOnce(); // 接管立即首tick（无盲窗, c2接管不中断语义）
+        }
+      },
+      onBecomeFollower: () => {
+        stopPolling(); // 轮询权移交, 本tab转零网络消费
+      },
+      onRemoteCount: (count) => {
+        useNotificationStore.setState({ unreadCount: count });
+      },
+      onNeedChange: (hasNeed) => {
+        // follower需求聚合变化: 有需求或本tab自身需要 → leader必须开表
+        if (hasNeed || ownNeedRef.current || statusRef.current !== 'live') startPolling();
+        else stopPolling();
+      },
+    });
+    return () => {
+      pl.stop();
+      pollLeaderRef.current = null;
+      stopPolling();
+    };
+  }, [token, startPolling, stopPolling, tickOnce]);
 
   useEffect(() => {
     if (!token) return undefined;

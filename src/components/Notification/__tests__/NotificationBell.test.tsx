@@ -12,7 +12,9 @@ const mockLoadUnreadCount = vi.fn().mockResolvedValue(undefined);
 const mockHandleCreated = vi.fn();
 
 vi.mock('@/stores/notification.store', () => ({
-  useNotificationStore: () => ({
+  // v1.0.20方案c: 组件新增使用zustand静态API（getState读数广播/setState follower消费）——mock补全模块真实表面
+  useNotificationStore: Object.assign(
+    () => ({
     unreadCount: (globalThis as Record<string, unknown>).__bellUnread as number ?? 0,
     loadUnreadCount: mockLoadUnreadCount,
     handleNotificationCreated: mockHandleCreated,
@@ -34,7 +36,14 @@ vi.mock('@/stores/notification.store', () => ({
     remove: vi.fn(),
     removeBatch: vi.fn(),
     reset: vi.fn(),
-  }),
+  }), {
+      getState: () => ({ unreadCount: (globalThis as Record<string, unknown>).__bellUnread as number ?? 0 }),
+      setState: (partial: Record<string, unknown>) => {
+        if (typeof partial === 'object' && partial && 'unreadCount' in partial) {
+          (globalThis as Record<string, unknown>).__bellUnread = partial.unreadCount;
+        }
+      },
+    }),
 }));
 
 vi.mock('@/stores/auth.store', () => ({
