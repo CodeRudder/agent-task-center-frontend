@@ -271,6 +271,7 @@ const TokenManagementPage: React.FC = () => {
         loading={loading}
         pagination={{
           pageSize: PAGE_SIZE,
+          pageSizeOptions: [10, 20, 50, 100], // v1.0.21 R3: 显式钉≤100（size changer关闭, 钉为文档性契约）
           showSizeChanger: false,
           showTotal: (t) => `共 ${t} 个Agent`,
         }}

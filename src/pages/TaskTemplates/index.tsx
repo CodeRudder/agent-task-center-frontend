@@ -285,6 +285,7 @@ const TaskTemplates: React.FC = () => {
           loading={loading}
           pagination={{
             pageSize: 10,
+            pageSizeOptions: [10, 20, 50, 100], // v1.0.21 R3: 显式钉≤100（原靠antd默认）
             showSizeChanger: true,
             showTotal: (total) => `共 ${total} 个模板`,
           }}
