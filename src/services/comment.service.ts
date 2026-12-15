@@ -76,7 +76,7 @@ const mapComment = (raw: RawComment): Comment => ({
 });
 
 export const commentService = {
-  // 获取任务评论列表（V5.7：GET /comments/task/:taskId，page/pageSize分页）
+  // 获取任务评论列表（V5.7：GET /comments/task/:taskId，page/limit分页——线格式pageSize→limit归一）
   getComments: async (taskId: string, page = 1, limit = 20): Promise<CommentListResponse> => {
     const response = await api.get(`/comments/task/${taskId}`, {
       params: { page, pageSize: limit },
@@ -90,7 +90,7 @@ export const commentService = {
       comments: (raw.comments ?? []).map(mapComment),
       total: raw.total ?? 0,
       page: raw.page ?? page,
-      limit: raw.pageSize ?? limit,
+      limit: raw.pageSize ?? limit, // BE线pageSize→FE归一limit（V5.7词表,零行为注记）
     };
   },
 

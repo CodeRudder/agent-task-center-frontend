@@ -94,7 +94,7 @@ const TaskTemplates: React.FC = () => {
   // 从模板创建任务
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const handleCreateFromTemplate = (_template: TaskTemplate) => {
-    // TODO: 跳转到创建任务页面并预填充模板数据
+    // TODO(转需求池登记,v1.0.23 F4卫生批注记): 跳转到创建任务页面并预填充模板数据——存根未实现,候PM需求排期
     message.info('即将跳转到创建任务页面');
     // window.location.href = `/tasks/create?templateId=${_template.id}`;
   };

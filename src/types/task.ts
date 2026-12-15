@@ -4,7 +4,7 @@
 
 /**
  * 任务状态枚举
- * TODO: 待办
+ * todo: 待办
  * IN_PROGRESS: 进行中
  * REVIEW: 审核中
  * DONE: 已完成
