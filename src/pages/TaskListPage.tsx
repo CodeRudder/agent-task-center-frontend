@@ -11,16 +11,12 @@ import { Modal } from '@/components/Modal';
 import TaskCreateModal from '@/components/TaskCreateModal';
 import TaskEditModal from '@/components/TaskEditModal';
 import DeleteConfirmationDialog from '@/components/DeleteConfirmationDialog';
-import { TaskStatus, TaskPriority, Task } from '@/types/task';
+import { TaskStatus, TaskPriority, TaskSorting } from '@/types/task';
 import {
   Search,
   Plus,
-  Filter,
-  MoreVertical,
   Edit,
   Trash2,
-  CheckSquare,
-  Square,
 } from 'lucide-react';
 
 const TaskListPage: React.FC = () => {
@@ -63,7 +59,8 @@ const TaskListPage: React.FC = () => {
     };
     
     loadData();
-  }, []);
+    // zustand action引用稳定（store创建后不变），此处补全deps满足exhaustive-deps且不会引发重跑
+  }, [loadTasks, loadAssigneeOptions]);
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -86,7 +83,7 @@ const TaskListPage: React.FC = () => {
 
   const handleSort = (sortBy: string) => {
     setSorting({
-      sortBy: sortBy as any,
+      sortBy: sortBy as TaskSorting['sortBy'],
       sortOrder: sorting.sortBy === sortBy && sorting.sortOrder === 'asc' ? 'desc' : 'asc',
     });
     loadTasks();

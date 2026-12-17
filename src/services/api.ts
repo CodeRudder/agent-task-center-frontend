@@ -27,9 +27,6 @@ apiClient.interceptors.request.use(
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    
-    if (DEBUG_API) {
-    }
 
     return config;
   },

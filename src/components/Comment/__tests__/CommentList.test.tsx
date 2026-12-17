@@ -6,10 +6,8 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import CommentList, {
-  renderContentWithMentions,
-  COMMENT_CONTENT_MAX,
-} from '../CommentList';
+import CommentList, { COMMENT_CONTENT_MAX } from '../CommentList';
+import { renderContentWithMentions } from '../mentionRender';
 
 class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
 global.ResizeObserver = ResizeObserverStub as any;

@@ -7,6 +7,12 @@ module.exports = {
     'plugin:react-hooks/recommended',
   ],
   ignorePatterns: ['dist', '.eslintrc.js'],
+  overrides: [
+    {
+      files: ['*.config.js'],
+      env: { node: true },
+    },
+  ],
   parser: '@typescript-eslint/parser',
   plugins: ['react-refresh', 'react-hooks'],
   rules: {

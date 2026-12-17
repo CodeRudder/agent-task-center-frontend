@@ -50,7 +50,8 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
 
   useEffect(() => {
     loadTask(taskId);
-  }, [taskId]);
+    // zustand action引用稳定（store创建后不变），补全deps满足exhaustive-deps且不会引发重跑
+  }, [taskId, loadTask]);
 
   useEffect(() => {
     if (currentTask && currentTask.id === taskId) {
@@ -126,7 +127,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
 
       showToast('任务更新成功', 'success');
       onClose();
-    } catch (error: any) {
+    } catch (error) {
       // 409并发冲突（§3.3）：提示刷新，保留弹窗内容供用户决策
       if (isConflictError(error)) {
         const v = getServerVersion(error);
@@ -135,7 +136,9 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         return;
       }
       // v1.0.7 新400错误码映射（docs/impact/v107-frontend-impact.md B3/F2）
-      const errorCode: string | undefined = (error as any)?.response?.data?.error?.code;
+      const errorCode: string | undefined = (
+        error as { response?: { data?: { error?: { code?: string } } } }
+      )?.response?.data?.error?.code;
       if (errorCode === 'VERSION_MISSING') {
         showToast('任务版本信息缺失（可能已被他人更新），已为你刷新，请重试', 'warning', 6000);
         loadTask(taskId);
@@ -156,7 +159,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
     try {
       await updateTaskStatus(taskId, newStatus);
       showToast('状态已更新', 'success');
-    } catch (error: any) {
+    } catch (error) {
       // 409并发冲突（§8.4）：版本过期→刷新取新version，用户可直接重试（复用编辑路径模式）
       if (isConflictError(error)) {
         const v = getServerVersion(error);
@@ -165,7 +168,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
         return;
       }
       // VERSION_MISSING前置拦截（store解析不到本地version时抛出）
-      if (!(error as any)?.response && (error as Error)?.message?.includes('请刷新')) {
+      if (!(error as { response?: unknown })?.response && (error as Error)?.message?.includes('请刷新')) {
         showToast((error as Error).message, 'error', 6000);
         loadTask(taskId);
         return;
@@ -214,7 +217,7 @@ const TaskEditModal: React.FC<TaskEditModalProps> = ({ taskId, onClose }) => {
   };
 
   const handleRemoveFile = (index: number) => {
-    setFiles(files.filter((_: any, i: number) => i !== index));
+    setFiles(files.filter((_, i: number) => i !== index));
   };
 
   // assignee-options投影（v1.0.9）：仅id/name消费

@@ -12,7 +12,7 @@ export function validatePassword(password: string): PasswordValidation {
     uppercase: /[A-Z]/.test(password),
     lowercase: /[a-z]/.test(password),
     number: /[0-9]/.test(password),
-    specialChar: /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(password),
+    specialChar: /[!@#$%^&*()_+\-=[\]{}|;:,.<>?]/.test(password),
   };
 
   const metCount = Object.values(requirements).filter(Boolean).length;

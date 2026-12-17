@@ -4,6 +4,7 @@ import { UserOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { useCommentStore } from '../../stores/comment.store';
 import { Comment } from '../../services/comment.service';
 import { UserService } from '../../services/userService';
+import { renderContentWithMentions } from './mentionRender';
 import type { MentionCandidate } from '../../types/user';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -27,35 +28,17 @@ export const COMMENT_CONTENT_MAX = 500;
 /** 分页大小：与comment.service.getComments默认limit=20严格一致（§V5.7 page/pageSize契约） */
 export const COMMENT_PAGE_SIZE = 20;
 
-/**
- * @提及渲染（V5.0文本语法版，评审会pre-converged）。
- * 实现红线（architect 12-01）：严禁 regex→span→innerHTML 注入路径——
- * 会破坏 dangerouslySetInnerHTML=0 的 US-004 安全不变量。
- * 正确做法：split 成 文本段/提及段 数组，JSX map 渲染 span（纯插值）。
- */
-export const renderContentWithMentions = (content: string): React.ReactNode => {
-  // 捕获组分割：提及段以@开头，后接中英文/数字/下划线/连字符
-  const segments = content.split(/(@[A-Za-z0-9_\u4e00-\u9fa5-]+)/g);
-  return segments.map((seg, i) =>
-    seg.startsWith('@') && seg.length > 1 ? (
-      <span
-        key={i}
-        data-mention={seg}
-        style={{ color: '#1677ff', fontWeight: 500 }}
-      >
-        {seg}
-      </span>
-    ) : (
-      <React.Fragment key={i}>{seg}</React.Fragment>
-    ),
-  );
+// D2口径：从unknown错误中提取后端message（details兜底）——v1.0.24候选⑤ B2去any化
+const extractServerMsg = (err: unknown): string | undefined => {
+  const e = err as { response?: { data?: { error?: { message?: string }; message?: string } } };
+  return e?.response?.data?.error?.message ?? e?.response?.data?.message;
 };
 
 const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
   // U6固化（设计冻结v1.5）：Enter发送/Shift+Enter换行；中文输入法组合期不触发（isComposing守卫）
   const handleEnterSubmit = (onSubmit: () => void) => {
     return (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter' && !e.shiftKey && !(e.nativeEvent as any).isComposing) {
+      if (e.key === 'Enter' && !e.shiftKey && !(e.nativeEvent as KeyboardEvent).isComposing) {
         e.preventDefault();
         onSubmit();
       }
@@ -143,8 +126,7 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
       message.success('评论成功');
     } catch (err) {
       // D2口径：Toast直读后端error.message（details兜底），非泛文案
-      const serverMsg = (err as any)?.response?.data?.error?.message
-        ?? (err as any)?.response?.data?.message;
+      const serverMsg = extractServerMsg(err);
       message.error(serverMsg || '评论失败');
     } finally {
       setSubmitting(false);
@@ -169,8 +151,7 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
       setEditContent('');
       message.success('更新成功');
     } catch (err) {
-      const serverMsg = (err as any)?.response?.data?.error?.message
-        ?? (err as any)?.response?.data?.message;
+      const serverMsg = extractServerMsg(err);
       message.error(serverMsg || '更新失败');
     } finally {
       setSubmitting(false);
