@@ -1,6 +1,6 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { message } from 'antd';
 
 vi.mock('@/services/taskService', () => ({
@@ -32,9 +32,9 @@ vi.mock('@/stores/authStore', () => ({
 const mockedGetTask = vi.mocked(TaskService.getTask);
 const mockedUpdateStatus = vi.mocked(TaskService.updateTaskStatus);
 
-const renderPage = () =>
+const renderPage = (initialEntry = '/tasks/uuid-1') =>
   render(
-    <MemoryRouter initialEntries={['/tasks/uuid-1']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/tasks/:id" element={<TaskDetail />} />
       </Routes>
@@ -361,5 +361,55 @@ describe('TaskDetail - P3-01 非属主只读态（写面谓词creator∨assignee
     renderPage();
 
     expect(await screen.findByTestId('detail-flow-start')).toBeInTheDocument();
+  });
+});
+
+// ==================== FE#8（PM第2轮派令，代码级验收）：深链锚点高亮恢复定时器清理 ====================
+describe('TaskDetail - FE#8 深链高亮恢复定时器（卸载后无孤儿timer）', () => {
+  const scrollSpy = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(message, 'error').mockImplementation(() => undefined);
+    // jsdom未实现scrollIntoView（深链定位路径必经），桩化仅记录调用
+    window.HTMLElement.prototype.scrollIntoView = scrollSpy;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    scrollSpy.mockClear();
+    document.getElementById('comment-c1')?.remove();
+  });
+
+  it('should_not_leave_orphan_restore_timer_after_unmount', async () => {
+    // 缺陷证据（src/pages/TaskDetail/index.tsx L160-177，修复前）：setTimeout(1600ms)恢复背景
+    // 句柄未保存，useEffect cleanup仅clearInterval——unmount后恢复回调仍执行（孤儿timer操作
+    // detached节点）。钉：unmount后恢复回调不得执行，且无残留定时器。
+    mockedGetTask.mockResolvedValueOnce({
+      id: 'uuid-1', title: 'FE#8深链锚点任务', description: '', status: 'todo',
+      priority: 'medium', tags: [], attachments: [], createdBy: 'u-1',
+      createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', version: 1,
+    } as any);
+    // 深链锚点元素：挂document.body（非组件树内），模拟"评论已渲染→随后页面卸载"场景
+    const anchor = document.createElement('div');
+    anchor.id = 'comment-c1';
+    document.body.appendChild(anchor);
+
+    vi.useFakeTimers();
+    const { unmount } = renderPage('/tasks/uuid-1#comment-c1');
+    await act(async () => {}); // 冲刷getTask微任务
+
+    // 首个轮询tick(300ms)：定位成功→smooth滚动→高亮#FFFBEB→调度1600ms恢复回调
+    // （jsdom将颜色归一化为rgb形式）
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(scrollSpy).toHaveBeenCalled();
+    expect(anchor.style.background).toBe('rgb(255, 251, 235)'); // #FFFBEB归一化
+    expect(vi.getTimerCount()).toBe(1); // 仅剩恢复定时器在挂起
+
+    unmount(); // cleanup应clearInterval+clearTimeout（FE#8补clearTimeout）
+
+    expect(vi.getTimerCount()).toBe(0); // 无孤儿定时器残留
+    act(() => { vi.advanceTimersByTime(2000); }); // 越过1600ms恢复窗口
+    expect(anchor.style.background).toBe('rgb(255, 251, 235)'); // 恢复回调未执行（原缺陷会被清空为''）
   });
 });

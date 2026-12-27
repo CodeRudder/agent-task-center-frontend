@@ -158,6 +158,8 @@ const TaskDetail: React.FC = () => {
     if (!hash.startsWith('#comment-')) return;
     const cid = hash.slice('#comment-'.length);
     let tries = 0;
+    // FE#8：恢复定时器句柄保存（原实现裸setTimeout，卸载后成孤儿timer操作detached节点）
+    let restoreTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setInterval(() => {
       const el = document.getElementById(`comment-${cid}`);
       tries += 1;
@@ -165,14 +167,18 @@ const TaskDetail: React.FC = () => {
         clearInterval(timer);
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         (el as HTMLElement).style.background = '#FFFBEB';
-        setTimeout(() => {
+        restoreTimer = setTimeout(() => {
           (el as HTMLElement).style.background = '';
         }, 1600);
       } else if (tries > 25) {
         clearInterval(timer); // ~7.5s后放弃(评论未加载/无此评论)
       }
     }, 300);
-    return () => clearInterval(timer);
+    // FE#8：cleanup与clearInterval并列补clearTimeout，卸载即撤销恢复回调
+    return () => {
+      clearInterval(timer);
+      clearTimeout(restoreTimer);
+    };
   }, [location.hash]);
 
   useEffect(() => {
