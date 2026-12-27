@@ -45,7 +45,7 @@ export const authService = {
 
   // 获取当前用户信息
   getCurrentUser: async () => {
-    const response = await api.get('/auth/me');
+    const response = await api.get('/auth/profile');
     return response.data;
   },
 

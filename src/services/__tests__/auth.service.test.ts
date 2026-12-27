@@ -82,7 +82,7 @@ describe('authService', () => {
 
       const result = await authService.getCurrentUser()
 
-      expect(api.get).toHaveBeenCalledWith('/auth/me')
+      expect(api.get).toHaveBeenCalledWith('/auth/profile')
       expect(result).toEqual(mockUser)
     })
   })
