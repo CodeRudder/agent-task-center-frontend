@@ -12,6 +12,13 @@ dayjs.locale('zh-cn');
 
 export interface CommentListProps {
   taskId: string;
+  /**
+   * P3-05（PM 04:51终裁·v1全口径）：任务写面谓词结果透传（TaskDetail以canWriteTask一次性
+   * 求值后下发，单一判据零per-face特判）——false=新评论输入框不渲染（BE comment.service
+   * canAccessTask同谓词403拒非属主，不可达动作不显示）；评论列表条目读价值保留。
+   * 缺省true=兼容独立调用方；P1裁定：非属主不加灰字说明（PM 04:47采纳designer推荐）。
+   */
+  canWrite?: boolean;
 }
 
 /**
@@ -49,7 +56,7 @@ export const renderContentWithMentions = (content: string): React.ReactNode => {
   );
 };
 
-const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
+const CommentList: React.FC<CommentListProps> = ({ taskId, canWrite = true }) => {
   // U6固化（设计冻结v1.5）：Enter发送/Shift+Enter换行；中文输入法组合期不触发（isComposing守卫）
   const handleEnterSubmit = (onSubmit: () => void) => {
     return (e: React.KeyboardEvent) => {
@@ -178,27 +185,30 @@ const CommentList: React.FC<CommentListProps> = ({ taskId }) => {
     <div style={{ marginTop: 16 }}>
       <h3>评论 ({total})</h3>
 
-      {/* 新评论输入框 */}
-      <div style={{ marginBottom: 16 }}>
-        <Input.TextArea
-          value={newComment}
-          onChange={(e) => setNewComment(e.target.value)}
-          onKeyDown={handleEnterSubmit(handleCreate)}
-          placeholder="写下你的评论...（Enter发送 / Shift+Enter换行，支持 @提及）"
-          autoSize={{ minRows: 2, maxRows: 8 }}
-          maxLength={COMMENT_CONTENT_MAX}
-          showCount={{ formatter: ({ count }) => `${count}/${COMMENT_CONTENT_MAX}` }}
-          style={{ marginBottom: 8 }}
-        />
-        <Button
-          type="primary"
-          onClick={handleCreate}
-          loading={submitting}
-          disabled={submitting}
-        >
-          发表评论
-        </Button>
-      </div>
+      {/* 新评论输入框（P3-05：canWrite=false整块不渲染——隐藏=不渲染DOM零残留，非CSS遮蔽；
+          按P1裁定不加非属主灰字说明，评论区仅读） */}
+      {canWrite && (
+        <div style={{ marginBottom: 16 }}>
+          <Input.TextArea
+            value={newComment}
+            onChange={(e) => setNewComment(e.target.value)}
+            onKeyDown={handleEnterSubmit(handleCreate)}
+            placeholder="写下你的评论...（Enter发送 / Shift+Enter换行，支持 @提及）"
+            autoSize={{ minRows: 2, maxRows: 8 }}
+            maxLength={COMMENT_CONTENT_MAX}
+            showCount={{ formatter: ({ count }) => `${count}/${COMMENT_CONTENT_MAX}` }}
+            style={{ marginBottom: 8 }}
+          />
+          <Button
+            type="primary"
+            onClick={handleCreate}
+            loading={submitting}
+            disabled={submitting}
+          >
+            发表评论
+          </Button>
+        </div>
+      )}
 
       {/* 评论列表 */}
       {comments.length === 0 ? (

@@ -274,12 +274,16 @@ const TaskDetail: React.FC = () => {
 
   // BUG-05：状态操作按钮组渲染节点（spec §2.3三态映射；nextStatuses为可见性权威，缺失fallback放行）
   const normalizedStatus = mapLegacyStatus(task.status);
+  // P3-05（PM 04:51终裁·v1全口径，稿§一单一谓词纪律）：canWriteTask=本页全部写面唯一判据，
+  // 此处一次性求值；流转按钮/编辑/删除/评论输入（透传CommentList）与6处内联字段disabled
+  // 全挂同一谓词——不新增任何per-face特判
+  const canWrite = canWriteTask(user, task);
   const nextStatuses: string[] = task.nextStatuses ?? [];
   const flowTarget = normalizedStatus === 'completed' ? undefined : FLOW_TARGET[normalizedStatus];
   const flowAllowed =
     flowTarget !== undefined &&
     (nextStatuses.length === 0 || nextStatuses.includes(flowTarget)) &&
-    canWriteTask(user, task);
+    canWrite;
   const statusFlowNode =
     normalizedStatus === 'completed' ? (
       <span data-testid="detail-completed-marker" style={{ color: '#999', fontSize: 14 }}>
@@ -318,25 +322,32 @@ const TaskDetail: React.FC = () => {
               value={task.title}
               version={task.version}
               onCommit={handleInlineCommit}
+              disabled={!canWrite}
               renderDisplay={(v) => <span>{v}</span>}
             />
           </h1>
           <Space>
-            <Button
-              icon={<EditOutlined />}
-              onClick={() => setEditModalOpen(true)}
-            >
-              编辑
-            </Button>
+            {/* P3-05（稿§二#2）：编辑入口非属主隐藏——403不可达动作不显示，DOM零残留 */}
+            {canWrite && (
+              <Button
+                icon={<EditOutlined />}
+                onClick={() => setEditModalOpen(true)}
+              >
+                编辑
+              </Button>
+            )}
             {/* BUG-05：状态操作按钮组（spec §2.3；completed态=灰字完成时间，无流转按钮） */}
             {statusFlowNode}
-            <Button
-              danger
-              icon={<DeleteOutlined />}
-              onClick={handleDelete}
-            >
-              删除
-            </Button>
+            {/* P3-05（稿§二#3）：删除按钮非属主隐藏——高危动作UI不诱导（BE 403守卫在） */}
+            {canWrite && (
+              <Button
+                danger
+                icon={<DeleteOutlined />}
+                onClick={handleDelete}
+              >
+                删除
+              </Button>
+            )}
           </Space>
         </div>
 
@@ -352,6 +363,7 @@ const TaskDetail: React.FC = () => {
               value={task.priority}
               version={task.version}
               onCommit={handleInlineCommit}
+              disabled={!canWrite}
               options={[
                 { value: 'low', label: 'low' },
                 { value: 'medium', label: 'medium' },
@@ -367,6 +379,7 @@ const TaskDetail: React.FC = () => {
               value={task.progress}
               version={task.version}
               onCommit={handleInlineCommit}
+              disabled={!canWrite}
               renderDisplay={(v) => <Progress percent={Number(v ?? 0)} style={{ width: 140 }} />}
             />
           </Descriptions.Item>
@@ -376,6 +389,7 @@ const TaskDetail: React.FC = () => {
               value={task.dueDate}
               version={task.version}
               onCommit={handleInlineCommit}
+              disabled={!canWrite}
               renderDisplay={(v) => formatDate(v as string)}
             />
           </Descriptions.Item>
@@ -393,6 +407,7 @@ const TaskDetail: React.FC = () => {
               value={task.assigneeId}
               version={task.version}
               onCommit={handleInlineCommit}
+              disabled={!canWrite}
               options={agentOptions}
               renderDisplay={(v) => {
                 const agent = (assigneeOptions ?? []).find((a) => a.id === v);
@@ -423,6 +438,7 @@ const TaskDetail: React.FC = () => {
             version={task.version}
             multiline
             onCommit={handleInlineCommit}
+            disabled={!canWrite}
             renderDisplay={(v) => (
               <p style={{ lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{v || '（空，点击添加描述）'}</p>
             )}
@@ -431,7 +447,9 @@ const TaskDetail: React.FC = () => {
 
         <Divider />
 
-        <CommentList taskId={String(task.id)} />
+        {/* P3-05（稿§二#5）：新评论输入框属主闸——谓词结果透传（单一判据不下沉组件内重算），
+            评论列表条目读价值保留；P1裁定=非属主不加灰字说明（PM 04:47采纳designer推荐） */}
+        <CommentList taskId={String(task.id)} canWrite={canWrite} />
 
         {task.metadata?.acceptComment && (
           <div>

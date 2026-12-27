@@ -172,3 +172,32 @@ describe('CommentList 边界AC', () => {
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
   });
 });
+
+// ==================== FE#9-P3-05（PM 04:51终裁·v1全口径）：新评论输入框属主闸 ====================
+// 谓词由TaskDetail以canWriteTask求值后经canWrite prop透传（单一判据零组件内重算）；
+// TaskDetail侧接线钉=comment-list-stub data-can-write；本块钉输入框本体渲染行为
+describe('CommentList - FE#9-P3-05 新评论输入框属主闸（隐藏=不渲染·列表保留）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('should_not_render_new_comment_input_when_can_write_is_false', () => {
+    // QA锚1（输入面）：非属主→输入框+发表评论按钮0渲染；已有评论列表条目保留可见
+    render(<CommentList taskId="t-1" canWrite={false} />);
+    expect(screen.queryByPlaceholderText(/写下你的评论/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /发表评论/ })).toBeNull();
+    // 评论区读价值保留：条目+提及渲染不受遮蔽影响
+    expect(screen.getByText(/hello/)).toBeTruthy();
+    expect(screen.getByText('@alice')).toBeTruthy();
+    // P1裁定：不加非属主灰字说明
+    expect(screen.queryByText(/仅任务相关成员/)).toBeNull();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('should_render_new_comment_input_by_default_for_backward_compat', () => {
+    // 缺省true：既有独立调用方（本文件历史用例）不回退
+    renderList();
+    expect(screen.getByPlaceholderText(/写下你的评论/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /发表评论/ })).toBeInTheDocument();
+  });
+});

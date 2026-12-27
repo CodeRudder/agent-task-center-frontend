@@ -12,8 +12,12 @@ vi.mock('@/services/taskService', () => ({
     updateTaskStatus: vi.fn(),
   },
 }));
+// FE#9-P3-05：stub透传canWrite prop——钉TaskDetail→CommentList谓词透传接线；
+// 输入框本体的渲染/隐藏行为由CommentList.test.tsx钉覆盖
 vi.mock('../../../components/Comment/CommentList', () => ({
-  default: () => <div data-testid="comment-list-stub" />,
+  default: (props: { canWrite?: boolean }) => (
+    <div data-testid="comment-list-stub" data-can-write={String(props.canWrite)} />
+  ),
 }));
 
 import TaskDetail from '../index';
@@ -361,6 +365,92 @@ describe('TaskDetail - P3-01 非属主只读态（写面谓词creator∨assignee
     renderPage();
 
     expect(await screen.findByTestId('detail-flow-start')).toBeInTheDocument();
+  });
+});
+
+// ==================== FE#9-P3-05（PM 04:51终裁·v1全口径）：非属主只读态全遮蔽 ====================
+// 基准稿：design/v14-c2-fe9-p3-05-readonly-masking-ux-criteria-2026-12-28.md（46行终版）
+// 锚1=非属主全遮蔽 / 锚2=属主写面回归 / 锚3=completed属主灰字marker；锚4（匿名→login）在
+// src/__tests__/anonymousRedirect.test.tsx（App级ProtectedRoute守卫，非本页职责面）
+describe('TaskDetail - FE#9-P3-05 非属主只读态全遮蔽（4隐藏+6disabled·canWriteTask单一谓词）', () => {
+  const mkTask = (over: Partial<Task> = {}): Task => ({
+    id: 'uuid-1',
+    title: 'P3-05遮蔽测试任务',
+    description: 'v1全口径',
+    status: 'todo',
+    priority: 'medium',
+    tags: [],
+    attachments: [],
+    createdBy: 'u-1',
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+    version: 3,
+    ...over,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUserRef.current = { id: 'u-1', role: 'user' }; // 默认属主，非属主用例运行时切人
+    vi.spyOn(message, 'error').mockImplementation(() => undefined);
+    vi.spyOn(message, 'success').mockImplementation(() => undefined);
+    vi.spyOn(message, 'warning').mockImplementation(() => undefined);
+  });
+
+  it('should_mask_all_write_faces_for_non_owner', async () => {
+    // QA锚1：非属主（role=user·非creator非assignee）→4隐藏+6disabled
+    mockUserRef.current = { id: 'stranger-1', role: 'user' };
+    mockedGetTask.mockResolvedValueOnce(mkTask());
+    const { container } = renderPage();
+
+    await screen.findByText('P3-05遮蔽测试任务');
+    // 隐藏#2/#3：编辑（TaskEditModal入口）/删除按钮0渲染（隐藏=不渲染·DOM零残留）
+    expect(screen.queryByRole('button', { name: /编\s*辑/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /删\s*除/ })).not.toBeInTheDocument();
+    // 隐藏#1回归（P3-01）：流转按钮0渲染
+    expect(screen.queryByTestId('detail-flow-start')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('detail-flow-complete')).not.toBeInTheDocument();
+    // 隐藏#5：评论输入面——谓词结果透传CommentList=false（输入框本体渲染行为由CommentList.test钉覆盖）
+    expect(screen.getByTestId('comment-list-stub')).toHaveAttribute('data-can-write', 'false');
+    // 6disabled：读面在位（字段值保留）、无铅笔icon、点击不进入编辑态（beginEdit守卫）
+    for (const f of ['title', 'priority', 'progress', 'dueDate', 'assigneeId', 'description']) {
+      const disp = screen.getByTestId(`inline-field-${f}`);
+      expect(disp.querySelector('.anticon-edit')).toBeNull();
+      fireEvent.click(disp);
+      expect(screen.queryByTestId(`inline-edit-${f}`)).not.toBeInTheDocument();
+    }
+    // 全页写面icon零残留（编辑按钮EditOutlined+6处铅笔全无）
+    expect(container.querySelectorAll('.anticon-edit').length).toBe(0);
+    expect(mockedUpdateStatus).not.toHaveBeenCalled();
+  });
+
+  it('should_keep_all_write_faces_for_owner', async () => {
+    // QA锚2：属主回归——按钮/输入面在位+内联编辑态可用
+    mockedGetTask.mockResolvedValueOnce(mkTask());
+    renderPage();
+
+    await screen.findByText('P3-05遮蔽测试任务');
+    expect(screen.getByRole('button', { name: /编\s*辑/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /删\s*除/ })).toBeInTheDocument();
+    expect(screen.getByTestId('comment-list-stub')).toHaveAttribute('data-can-write', 'true');
+    // 内联编辑态可用（title代表位；6处disabled=!canWrite同一谓词求值）
+    fireEvent.click(screen.getByTestId('inline-field-title'));
+    expect(screen.getByTestId('inline-edit-title')).toBeInTheDocument();
+  });
+
+  it('should_show_completed_gray_marker_for_owner_without_flow_buttons', async () => {
+    // QA锚3：completed态属主→状态区灰字marker在位、无流转按钮（读面不受遮蔽影响）
+    mockedGetTask.mockResolvedValueOnce(
+      mkTask({ status: 'completed', progress: 100, completedAt: '2026-12-08T10:00:00Z' })
+    );
+    renderPage();
+
+    const marker = await screen.findByTestId('detail-completed-marker');
+    expect(marker.textContent).toContain('已完成');
+    expect(marker.textContent).toContain('完成时间');
+    expect(screen.queryByTestId('detail-flow-start')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('detail-flow-complete')).not.toBeInTheDocument();
+    // 属主写面与状态无关（canWriteTask仅看creator/assignee/admin）——编辑仍在位
+    expect(screen.getByRole('button', { name: /编\s*辑/ })).toBeInTheDocument();
   });
 });
 
