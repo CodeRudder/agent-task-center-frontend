@@ -5,7 +5,6 @@ import {
   HomeOutlined,
   TagsOutlined,
   TeamOutlined,
-  SettingOutlined,
   UserOutlined,
   LogoutOutlined,
   SearchOutlined, KeyOutlined } from '@ant-design/icons';
@@ -49,11 +48,6 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       key: '/tokens',
       icon: <KeyOutlined />,
       label: 'Token管理',
-    },
-    {
-      key: '/settings',
-      icon: <SettingOutlined />,
-      label: '设置',
     },
   ];
 
