@@ -1,13 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Layout as AntLayout, Menu, Avatar, Dropdown, Button, Space } from 'antd';
-import {
-  HomeOutlined,
-  TagsOutlined,
-  TeamOutlined,
-  SettingOutlined,
-  UserOutlined,
-  LogoutOutlined,
-  SearchOutlined, KeyOutlined } from '@ant-design/icons';
+import { HomeOutlined, TagsOutlined, TeamOutlined, UserOutlined, LogoutOutlined, SearchOutlined, KeyOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { filterMenuByRole } from '@/utils/menu';
@@ -48,11 +41,6 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       key: '/tokens',
       icon: <KeyOutlined />,
       label: 'Token管理',
-    },
-    {
-      key: '/settings',
-      icon: <SettingOutlined />,
-      label: '设置',
     },
   ];
 
