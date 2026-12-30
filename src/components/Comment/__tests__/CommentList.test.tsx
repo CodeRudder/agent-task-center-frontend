@@ -108,6 +108,8 @@ describe('CommentList 边界AC', () => {
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     // 失败内容保留
     expect((ta as HTMLTextAreaElement).value).toBe('会失败的内容');
+    // T7 flake闸门（冷启A类吞击根治·RCA 2026-12-20）：锁释放flush到DOM后再派发click#2，竞态窗归零
+    await waitFor(() => expect(screen.getByRole('button', { name: /发表评论/ })).not.toBeDisabled());
     // 成功才清空
     fireEvent.click(screen.getByRole('button', { name: /发表评论/ }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(2));
