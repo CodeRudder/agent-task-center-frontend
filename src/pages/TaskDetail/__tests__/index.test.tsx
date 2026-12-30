@@ -413,3 +413,69 @@ describe('TaskDetail - FE#8 深链高亮恢复定时器（卸载后无孤儿time
     expect(anchor.style.background).toBe('rgb(255, 251, 235)'); // 恢复回调未执行（原缺陷会被清空为''）
   });
 });
+describe('TaskDetail - P3-04 深链高亮恢复定时器卸载清理', () => {
+  const HL = 'rgb(255, 251, 235)'; // jsdom将#FFFBEB归一化为rgb
+  const minimalTask = {
+    id: 'uuid-1',
+    title: 'P3-04深链回归任务',
+    status: 'todo',
+    priority: 'medium',
+    tags: [],
+    attachments: [],
+    createdBy: 'u-1',
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+  } as any;
+
+  const renderWithHash = () =>
+    render(
+      <MemoryRouter initialEntries={['/tasks/uuid-1#comment-abc']}>
+        <Routes>
+          <Route path="/tasks/:id" element={<TaskDetail />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  let anchor: HTMLElement;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(message, 'error').mockImplementation(() => undefined);
+    vi.useFakeTimers();
+    HTMLElement.prototype.scrollIntoView = vi.fn(); // jsdom无此实现
+    // 锚点元素独立于组件树预置（beforeEach创建/afterEach移除，防用例间残留污染getElementById）
+    anchor = document.createElement('div');
+    anchor.id = 'comment-abc';
+    document.body.appendChild(anchor);
+    mockedGetTask.mockResolvedValueOnce(minimalTask);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.removeChild(anchor);
+  });
+
+  it('should_cancel_pending_highlight_restore_on_unmount', async () => {
+    const { unmount } = renderWithHash();
+
+    // 首个interval tick(300ms)：锚点命中→高亮+启动1600ms恢复
+    await vi.advanceTimersByTimeAsync(300);
+    expect(anchor.style.background).toBe(HL);
+
+    // P3-04核心：卸载撤销未决恢复定时器
+    unmount();
+    await vi.advanceTimersByTimeAsync(1600);
+    // 孤儿恢复不得执行——高亮残留（修复前此处被孤儿定时器清为''）
+    expect(anchor.style.background).toBe(HL);
+  });
+
+  it('should_still_restore_highlight_after_1600ms_when_mounted', async () => {
+    renderWithHash();
+
+    await vi.advanceTimersByTimeAsync(300);
+    expect(anchor.style.background).toBe(HL);
+    // 组件仍挂载：恢复路径不受清理改动影响
+    await vi.advanceTimersByTimeAsync(1900);
+    expect(anchor.style.background).toBe('');
+  });
+});
